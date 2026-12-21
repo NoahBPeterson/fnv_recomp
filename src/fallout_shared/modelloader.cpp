@@ -114,7 +114,7 @@
 #include "../../include/ExtraDismemberedLimbs.h"
 #include "../../include/MiddleHighProcess.h"
 #include "../../include/QueuedChildren.h"
-#include "../../include/TES.h"
+#include "../../include/TESWorldInstance.h"
 #include "../../include/TESAIForm.h"
 #include "../../include/TESActorBaseData.h"
 #include "../../include/TESAnimation.h"
@@ -6413,7 +6413,6 @@ struct FUN_00440780_shell : public QueuedReference
     void QueuedReference_CheckFinished();
 };
 
-extern TES* g_TES;
 extern TESObjectREFR* g_thePlayer;
 struct Flt
 {
@@ -6588,8 +6587,8 @@ void FUN_00440780_shell::QueuedReference_CheckFinished()
                 ->FUN_0044aed0(((CtlV*)(unsigned int)*(Flt*)((char*)this + 0x2c))->GetNext());
         bool bbackgroundClone = false;
         if (*(Flt*)((char*)this + 0x30) && *(TESObjectREFR**)((char*)this + 0x28) != g_thePlayer &&
-            g_TES->IsCellBuffered(((::TESObjectREFR*)*(TESObjectREFR**)((char*)this + 0x28))->GetParentCell(), false) &&
-            g_TES->IsRefUsable((TESObjectREFR*)*(TESObjectREFR**)((char*)this + 0x28)) &&
+            ::g_TES->IsCellBuffered(((::TESObjectREFR*)*(TESObjectREFR**)((char*)this + 0x28))->GetParentCell(), false) &&
+            ::g_TES->IsRefUsable((TESObjectREFR*)*(TESObjectREFR**)((char*)this + 0x28)) &&
             !((RefA*)*(TESObjectREFR**)((char*)this + 0x28))->GetReferenceType())
             bbackgroundClone = true;
         if ((*(VRef_00440780**)((char*)this + 0x28))->v137() || (*(VRef_00440780**)((char*)this + 0x28))->v136())
@@ -6609,7 +6608,6 @@ struct FUN_00440a90_shell : public QueuedReference
 };
 
 
-extern TES* g_TES;
 
 struct RefA
 {
@@ -6760,9 +6758,9 @@ bool FUN_00440a90_shell::QueuedReference_BackgroundClone()
     bool bresult = false;
     AutoMemHelper tempMemContext(((QRView*)this)->iMemCtx, true,
                                  "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\ModelLoader.cpp", 0x7ea);
-    if (g_TES->IsCellBuffered(((::TESObjectREFR*)((QRView*)this)->pRef)->GetParentCell(), false))
+    if (::g_TES->IsCellBuffered(((::TESObjectREFR*)((QRView*)this)->pRef)->GetParentCell(), false))
     {
-        if (g_TES->IsRefUsable((TESObjectREFR*)((QRView*)this)->pRef))
+        if (::g_TES->IsRefUsable((TESObjectREFR*)((QRView*)this)->pRef))
         {
             if (!((RefA*)((QRView*)this)->pRef)->GetReferenceType())
             {
@@ -6789,7 +6787,6 @@ struct RefH
     bool GetDisabled();
 };
 
-extern TES* g_TES;
 struct Flt
 {
     operator unsigned int();
@@ -6825,14 +6822,14 @@ void FUN_00440ba0_shell::QueuedReference_Attach()
         ((TESObjectCELL*)((BSOcclusionPlane*)*(TESObjectREFR**)((char*)this + 0x28))->GetCullResult())
             ->CellRefLockEnter();
     if (!bdisabled &&
-        g_TES->IsCellBuffered(
+        ::g_TES->IsCellBuffered(
             (TESObjectCELL*)((BSOcclusionPlane*)*(TESObjectREFR**)((char*)this + 0x28))->GetCullResult(), false))
     {
         if ((unsigned int)*(Flt*)((char*)this + 0x30))
             g_modelLoader->UpdateReferenceNode(
                 *(TESObjectREFR**)((char*)this + 0x28),
                 (NiNode*)((BSFaceGenModelExtraData*)(unsigned int)*(Flt*)((char*)this + 0x30))->GetModelFilePath());
-        g_TES->AttachModel(
+        ::g_TES->AttachModel(
             (TESObjectREFR*)*(TESObjectREFR**)((char*)this + 0x28),
             (TESObjectCELL*)((BSOcclusionPlane*)*(TESObjectREFR**)((char*)this + 0x28))->GetCullResult(), reinterpret_cast<QueuedReference*>(this), false);
     }
@@ -12951,7 +12948,6 @@ struct OSGlobals;
 extern OSGlobals* g_osGlobals;
 unsigned int __fastcall TESMain_GetThread(OSGlobals* pkGlobals);
 unsigned int gm_GetCurrentThreadId();
-extern int g_TES;
 struct AttachTES
 {
     void TES_AttachModel(AttachRef* apRef, int apCell, int apQueuedReference, int abMoved);
@@ -12979,7 +12975,7 @@ void FUN_00440310_shell::QueuedReference_AttachDistant3D(AttachNode* apNode)
     if (TESMain_GetThread(g_osGlobals) == gm_GetCurrentThreadId())
     {
         m_pkRef->TESObjectREFR_Set3DSimple(apNode);
-        ((AttachTES*)g_TES)->TES_AttachModel(m_pkRef, ((BSOcclusionPlane*)m_pkRef)->GetCullResult(), 0, 0);
+        ((AttachTES*)::g_TES)->TES_AttachModel(m_pkRef, ((BSOcclusionPlane*)m_pkRef)->GetCullResult(), 0, 0);
         m_pkRef->TESObjectREFR_SetHasTemp3D(true);
     }
     else
@@ -16525,7 +16521,6 @@ struct FUN_00451ef0_t
 {
     void TES_AttachModel(TESObjectREFR*, int, int, int);
 };
-extern int g_TES;
 bool __fastcall BSTask_int64_GetTaskCanceled(int*);
 
 class FUN_0043fc40_t
@@ -16545,7 +16540,7 @@ void FUN_0043fc40_t::AttachDistant3DTask_PostProcess()
     if (!BSTask_int64_GetTaskCanceled((int*)this) && m_pReference && !((FUN_0043fcd0_t*)m_pReference)->TESObjectREFR_Get3D())
     {
         ((FUN_00570f70_t*)m_pReference)->TESObjectREFR_Set3DSimple(m_kName);
-        ((FUN_00451ef0_t*)g_TES)->TES_AttachModel(m_pReference, ((BSOcclusionPlane*)m_pReference)->GetCullResult(), 0, 0);
+        ((FUN_00451ef0_t*)::g_TES)->TES_AttachModel(m_pReference, ((BSOcclusionPlane*)m_pReference)->GetCullResult(), 0, 0);
         ((FUN_00565210_shell*)m_pReference)->TESObjectREFR_SetHasTemp3D(true);
     }
     else

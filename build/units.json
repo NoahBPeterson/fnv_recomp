@@ -156935,7 +156935,6 @@
     "?g_011c5be8@@3UGlobalObject_004a9e90@@A": "0x011c5be8",
     "?g_011c5c04@@3UGlobalObject2_0045cfe0@@A": "0x011c5c04",
     "?g_011c5c40@@3UGlobalObject_004a9bf0@@A": "0x011c5c40",
-    "?g_TES@@3HA": "0x011dea10",
     "?g_akA8F70Slots@@3PAUA8F70SlotInfo@@A": "0x0118869c",
     "?memset@@YAPAXPAXHI@Z": "0x00403d30",
     "?strncmp@fnv_004a82d0@@YAHPBD0I@Z": "0x00ec7ec0",
@@ -156961,7 +156960,8 @@
     "?Get3D_00545cb0@TESObjectCELL@@QAEPAVNiNode@@XZ": "0x00545cb0",
     "?CollectTexUseData@BGSTextureUseMap@@QAEXPAVNiNode@@PAVTESObjectCELL@@_N@Z": "0x004aa3a0",
     "?GetFlag@BSShaderProperty@@QAE_NI@Z": "0x004a2020",
-    "?System@NiParticleTypes@@3VNiRTTI@@B": "0x012024e0"
+    "?System@NiParticleTypes@@3VNiRTTI@@B": "0x012024e0",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    },
    "eh_tails": [
     {
@@ -189702,11 +189702,6 @@
     "?g_BGSSaveLoadGame@@3PAUSave3@@A": "0x011ddf38",
     "?g_BGSSaveLoadGame@fnv_00448920@@3PAVBGSSaveLoadGame@@A": "0x011ddf38",
     "?g_QueueHolder@@3PAUQueueModelHolder@@A": "0x011c3b3c",
-    "?g_TES@@3HA": "0x011dea10",
-    "?g_TES@fnv_0043fc40@@3HA": "0x011dea10",
-    "?g_TES@fnv_00440780@@3PAVTES@@A": "0x011dea10",
-    "?g_TES@fnv_00440a90@@3PAVTES@@A": "0x011dea10",
-    "?g_TES@fnv_00440ba0@@3PAVTES@@A": "0x011dea10",
     "?g_TESSaveLoadGame@@3PAULoad3@@A": "0x011de45c",
     "?g_modelLoader@@3PAVModelLoader@@A": "0x011c3b3c",
     "?g_osGlobals@@3PAUOSGlobals@@A": "0x011dea0c",
@@ -189969,8 +189964,8 @@
     "?CreateDirectoryAndFileHashes@FileNameHash@@SAXPBDAAU1@1@Z": "0x00afd270",
     "?FindTextureByPath@@YA_NPBDPAPAVNiTexture@@@Z": "0x00a61b90",
     "?SetTexture@TextureFileEntrySetter@@SAXPAVNiTexture@@PBVBSFileEntry@@@Z": "0x00a61c50",
-     "?CleanPath@@YA_NPBDPADI@Z": "0x00af4200",
-     "?GetFileName@QueuedFileEntry@@QAEPADXZ": "0x0045cd60",
+    "?CleanPath@@YA_NPBDPADI@Z": "0x00af4200",
+    "?GetFileName@QueuedFileEntry@@QAEPADXZ": "0x0045cd60",
     "?Size@BSFileEntry@@QAEIXZ": "0x0062a100",
     "?GetFileIndex@BGSDistantObjectBlockLoadTask@@UAEEXZ": "0x006fc440",
     "?OnChildCompletion@QueuedFile@@UAEXXZ": "0x00c3c930",
@@ -189981,7 +189976,8 @@
     "?IsExactKindOf@NiObject@@QBE_NPBVNiRTTI@@@Z": "0x0045baf0",
     "?MultiTargetTransform@NiControllerTypes@@3VNiRTTI@@A": "0x011f36bc",
     "?MultiTargetTread@NiControllerTypes@@3VNiRTTI@@A": "0x011f36e4",
-    "?NiObject_DynamicCast@@YAPAVNiObject@@PBVNiRTTI@@PAV1@@Z": "0x00653270"
+    "?NiObject_DynamicCast@@YAPAVNiObject@@PBVNiRTTI@@PAV1@@Z": "0x00653270",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    },
    "eh_tails": [
     {
@@ -195274,7 +195270,6 @@
     "?DeleteNavMeshInfo@Res@@QAEXXZ": "0x006b6a00",
     "?Foo@FUN_00693fe0_cls@@QAEXE@Z": "0x00484530",
     "?GetA@FUN_00693fe0_cls@@QAEEXZ": "0x00440d80",
-    "?GetActiveCell@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00",
     "?GetActiveCell@TES@@QAEPAVPathing@@I@Z": "0x0045af00",
     "?GetActiveCell@TES@@QAEPAXPAX@Z": "0x0045af00",
     "?GetAt@?$BSSimpleArray@G$0EAA@@@QAEAAGI@Z": "0x005eeda0",
@@ -195365,7 +195360,8 @@
     "$SG78444": "0x0106acf8",
     "$SG78667": "0x0106afec",
     "$SG79052": "0x0106b078",
-    "$SG79056": "0x0106b018"
+    "$SG79056": "0x0106b018",
+    "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00"
    },
    "eh_tails": [
     {
@@ -197880,7 +197876,7 @@
     },
     {
      "address": "0x006dfba0",
-     "symbol": "?RebuildFromNavMesh@InfoEntryArrY@@QAEXABUNavMeshPtr@@@Z",
+     "symbol": "?RebuildFromNavMesh@PathingLOSGrid@@QAEXABUNavMeshPtr@@@Z",
      "size": 269
     },
     {
@@ -198032,7 +198028,6 @@
     "??0GlobalObject_00633c90@@QAE@H@Z": "0x00633c90",
     "??0HkTransform@ObstacleBounds@@QAE@PBX@Z": "0x00632b40",
     "??0Holder_c1190@@QAE@XZ": "0x006c1480",
-    "??0InfoEntryY@@QAE@PAUNavMeshInfoY@@I@Z": "0x006dfcb0",
     "??0KeyX@@QAE@XZ": "0x006923c0",
     "??0LocalConnection@@QAE@XZ": "0x006923c0",
     "??0MeshArr_c1190@@QAE@XZ": "0x006c6c60",
@@ -198184,7 +198179,6 @@
     "?AcquireTaskletItem@@YIXPAVBSWin32TaskletManager@@HPAX@Z": "0x00b00ae0",
     "?Add@?$BSSimpleArray@PAVNavMeshInfo@@$0EAA@@@QAEIAAPAVNavMeshInfo@@@Z": "0x007cb2e0",
     "?Add@?$BSSimpleArray@PAX$0EAA@@@QAEIAAPAX@Z": "0x007cb2e0",
-    "?Add@InfoEntryArrY@@QAEIAAPAUInfoEntryY@@@Z": "0x007cb2e0",
     "?Add@NavMeshInfoArray@ObstacleData@@QAEIAAPAVNavMeshInfo@@@Z": "0x007cb2e0",
     "?Add@ObjA@@QAEPAUObjB@@FHF@Z": "0x00559450",
     "?AddAndRunFromSources@ObstacleManager@s6c3ba0@@QAEXAAV?$NiPointer@VNavMesh@@@@AAUPortalInfo@2@AAUPortalLink@2@@Z": "0x006c4460",
@@ -198207,7 +198201,6 @@
     "?Clear@?$BSSimpleArray@VSandboxProcedureData@@$0EAA@@@QAEX_N@Z": "0x008454f0",
     "?Clear@GlobalObject_00869f00@@QAEX_N@Z": "0x008454f0",
     "?Clear@GlobalObject_00869f00@fnv_006c1ea0@@QAEX_N@Z": "0x008454f0",
-    "?Clear@InfoEntryArrY@@QAEX_N@Z": "0x008454f0",
     "?Clear@NavMeshInfoArray@ObstacleData@@QAEX_N@Z": "0x008454f0",
     "?NavMeshObstacleManager_DeleteCurrentTasks@C006c3640@fnv_006c3640@@QAE_NXZ": "0x006c4540",
     "?NavMeshObstacleManager_DeleteCurrentTasks@fnv_006c39c0@@YI_NPAD@Z": "0x006c4540",
@@ -198533,7 +198526,6 @@
     "?GetSingleton@BSAudio@@SAPAV1@XZ": "0x00453a70",
     "?GetSize@?$BSSimpleArray@VSandboxProcedureData@@$0EAA@@@QAEIXZ": "0x0044ddc0",
     "?GetSize@DebugObjectArray@@QAEIXZ": "0x0044ddc0",
-    "?GetSize@InfoEntryArrY@@QAEIXZ": "0x0044ddc0",
     "?GetSize@NavMeshInfoArray@ObstacleData@@QAEIXZ": "0x0044ddc0",
     "?GetSize@NavMeshPtrArrX@@QAEIXZ": "0x0044ddc0",
     "?GetSize@ObstArr1920@@QAEIXZ": "0x0044ddc0",
@@ -198612,7 +198604,6 @@
     "?Scale@NiPoint2@@QAEAAV1@M@Z": "0x006ad180",
     "?Set@Tile@@QAEXHH@Z": "0x00700320",
     "?Set@Tile@@QAEXHPBD_N@Z": "0x00a01350",
-    "?SetAllocSize@InfoEntryArrY@@QAEXI@Z": "0x0084b5c0",
     "?SetAt@DummyPointerMap@@QAEXII@Z": "0x00844700",
     "?SetEnabled@ManagerView@fnv_006c09f0@@QAEX_N@Z": "0x006c5460",
     "?SetRotate@AnimIdle@@QAEXPBX@Z": "0x0043fa80",
@@ -198696,7 +198687,6 @@
     "__ehhandler$?NavMeshObstacleManager_ReconnectPortals@ObstacleManager@s6c3ba0@@QAE_NXZ": "0x00f038fb",
     "__ehhandler$?NavMeshObstacleManager_ProcessNewReferences@FUN_006c45e0_shell@fnv_006c45e0@@QAEXXZ": "0x00f0393b",
     "__ehhandler$?NavMeshObstacleManager_ProcessRemovedDoors@FUN_006c4fb0_shell@fnv_006c4fb0@@QAE_NXZ": "0x00f039f8",
-    "__ehhandler$?RebuildFromNavMesh@InfoEntryArrY@@QAEXABUNavMeshPtr@@@Z": "0x00f01e5b",
     "__ehhandler$?NavMeshObstacleManager_UpdateObstaclesForReference@ObstMgr1920@@QAEXIPAX@Z": "0x00f037e0",
     "__ehhandler$?NavMeshObstacleManager_AddObstaclesFor3DRecursive@fnv_006c2210@@YA_NPAVNiAVObject@@PAUFlt@1@@Z": "0x00f0388a",
     "__ehhandler$?RegisterKey@Mgr_c1190@@QAEXPAUKey_c1190@@@Z": "0x00f03707",
@@ -198720,7 +198710,12 @@
     "?GetNavMeshListForObstacle@fnv_006c2050@@YA_NPBUFlt@1@PAV?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@@Z": "0x006c2050",
     "?UNIT_Z@NiPoint3@@2V1@B": "0x011a9484",
     "?Cross@NiPoint3@@QBE?AV1@ABV1@@Z": "0x004b3800",
-    "?CrossProduct@NiPoint3@@QBE?AV1@ABV1@@Z": "0x0053d1a0"
+    "?CrossProduct@NiPoint3@@QBE?AV1@ABV1@@Z": "0x0053d1a0",
+    "__ehhandler$?RebuildFromNavMesh@PathingLOSGrid@@QAEXABUNavMeshPtr@@@Z": "0x00f01e5b",
+    "??0PathingLOSGridCell@@QAE@PAVNavMeshInfo@@I@Z": "0x006dfcb0",
+    "?Clear@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEX_N@Z": "0x008454f0",
+    "?GrowCapacity@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEXI@Z": "0x0084b5c0",
+    "?RebuildFromNavMesh@PathingLOSGrid@@QAEXABUNavMeshPtr@@@Z": "0x006dfba0"
    },
    "eh_tails": [
     {
@@ -202167,7 +202162,7 @@
    "functions": [
     {
      "address": "0x00693d70",
-     "symbol": "?FindReferenceByFormId@Pathing@@QAEPAVTESObjectREFR@@I@Z",
+     "symbol": "?FUN_00693d70@NavMeshInfoMap@@QAEPAVNavMeshInfo@@I@Z",
      "size": 50
     },
     {
@@ -202673,7 +202668,6 @@
     "?Pathing_GetCoverPoints@@YAIPAUGeometrySource@@PAUOutputList@@@Z": "0x006d62e0",
     "?ComputeTeleportDoorPathLength@Pathing@@SAMABVPathingLocation@@0MPAVPathingActorData@@W4DOOR_LOCK_DISPOSITION@1@@Z": "0x006d4eb0",
     "?FindPathingLocation@Pathing@@SA_NAAVPathingLocation@@ABVNiPoint3@@PAV2@PAVCheckLineOfSightFilter@1@@Z": "0x006d7490",
-    "?FindReferenceByFormId@Pathing@@QAEPAVTESObjectREFR@@I@Z": "0x00693d70",
     "?ForwardToPathing@fnv_006d6f60@@YAXPAX0@Z": "0x006d6f60",
     "?Get@?$NiPointer@VNavMesh@@@@QAEPAVNavMesh@@XZ": "0x00559450",
     "?Get@P048MeshPtr@@QAEPAUP048Mesh@@XZ": "0x00458b50",
@@ -203158,8 +203152,6 @@
     "?Finish@PathSource@@QAEXAAV?$NiPointer@UPathNodeHolder@@@@@Z": "0x006e0920",
     "?Float@SettingT_GameSettingCollection_@@QAEPATSETTING_VALUE@@XZ": "0x00403e20",
     "?ForwardToSub@MeshAccessor@@QAEXABVNiPoint3@@0AAUTriangleIndices@@@Z": "0x00696c00",
-    "?GetActiveCell@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00",
-    "?GetAt@?$NiTMapBase@V?$NiTPointerAllocator@I@@IPAVTESObjectREFR@@@@QBE_NIAAPAVTESObjectREFR@@@Z": "0x00853130",
     "?GetAt@Arr@@QAEPAIH@Z": "0x00877a30",
     "?GetAt@EntryListNode@@QAEPAUPathEntry@@H@Z": "0x00691750",
     "?GetAt@S006949d0@@QAEPAUS0068f200@@GH@Z": "0x00558dd0",
@@ -203348,7 +203340,10 @@
     "?GetNavMeshInfo_0068efb0@NavMesh@@QAEPBVNavMeshInfo@@XZ": "0x0068efb0",
     "?ResolveNavMesh@NavMeshInfo@@QAE_NAAUNavMeshPtr@@@Z": "0x0069ad00",
     "?AppendValue@?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAEXABUNavMeshPtr@@@Z": "0x0042f850",
-    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990"
+    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990",
+    "?FUN_00693d70@NavMeshInfoMap@@QAEPAVNavMeshInfo@@I@Z": "0x00693d70",
+    "?GetAt@?$NiTMapBase@V?$NiTPointerAllocator@I@@IPAVNavMeshInfo@@@@QBE_NIAAPAVNavMeshInfo@@@Z": "0x00853130",
+    "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00"
    },
    "eh_tails": [
     {
@@ -204312,22 +204307,22 @@
     },
     {
      "address": "0x006df9c0",
-     "symbol": "?PathingLOSGridCell_SaveGame@FUN_006df9c0_shell@@QAEXPAVBGSSaveGameBuffer@@@Z",
+     "symbol": "?SaveGame@PathingLOSGridCell@@QAEXPAVBGSSaveGameBuffer@@@Z",
      "size": 171
     },
     {
      "address": "0x006dfa70",
-     "symbol": "?LoadForm@FormLoadEntry@@QAEXPAVBGSLoadFormBuffer@@@Z",
+     "symbol": "?LoadGame@PathingLOSGridCell@@QAEXPAVBGSLoadGameBuffer@@@Z",
      "size": 144
     },
     {
      "address": "0x006e0070",
-     "symbol": "?Lst0044_Data00D4_Arr0004_Load@FUN_006e0480@@QAEXPAVBGSLoadFormBuffer@@@Z",
+     "symbol": "?LoadGame@PathingLOSGrid@@QAEXPAVBGSLoadGameBuffer@@@Z",
      "size": 273
     },
     {
      "address": "0x006e0190",
-     "symbol": "??0FUN_006e0190@@QAE@XZ",
+     "symbol": "??0PathingLOSGridCell@@QAE@XZ",
      "size": 51
     },
     {
@@ -204357,22 +204352,22 @@
     },
     {
      "address": "0x006e0480",
-     "symbol": "?FUN_006e0480@PathingLOSGridMap@@QAEPAXI@Z",
+     "symbol": "??_GPathingLOSGrid@@QAEPAXI@Z",
      "size": 44
     },
     {
      "address": "0x006e04b0",
-     "symbol": "??1FUN_006e04b0@@QAE@XZ",
+     "symbol": "??1PathingLOSGrid@@QAE@XZ",
      "size": 161
     },
     {
      "address": "0x006e0560",
-     "symbol": "?DestroyIfFlagged@FUN_006e0560_shell@@QAEPAXI@Z",
+     "symbol": "??_GPathingLOSGridCell@@QAEPAXI@Z",
      "size": 44
     },
     {
      "address": "0x006e0590",
-     "symbol": "?ForwardCall_006e0590@FUN_006e0590_shell@@QAEXXZ",
+     "symbol": "??1PathingLOSGridCell@@QAE@XZ",
      "size": 22
     },
     {
@@ -204382,12 +204377,12 @@
     },
     {
      "address": "0x006e05f0",
-     "symbol": "?AddNavMeshes@FUN_006e05f0_shell@@QAE_NPAV?$BSSimpleArray@V?$NiPointer@VNavMesh@@@@$0EAA@@@@Z",
+     "symbol": "?AddNavMeshes@PathingLOSGridMap@@QAE_NABV?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@@Z",
      "size": 317
     },
     {
      "address": "0x006e0730",
-     "symbol": "??0FUN_006e0730@fnv_006e0730@@QAE@ABV01@@Z",
+     "symbol": "??0PathingLOSGrid@@QAE@ABUNavMeshPtr@@@Z",
      "size": 102
     },
     {
@@ -204407,7 +204402,7 @@
     },
     {
      "address": "0x006e0a90",
-     "symbol": "??0FUN_006e0a90@@QAE@ABV0@@Z",
+     "symbol": "??0PathingLOSGrid@@QAE@PAVNavMeshInfo@@@Z",
      "size": 102
     },
     {
@@ -204427,12 +204422,12 @@
     },
     {
      "address": "0x006e0c40",
-     "symbol": "?SaveGame@PathingGrid@@QAEXPAULoadBufferEx@@@Z",
+     "symbol": "?SaveGame@PathingLOSGridMap@@QAEXPAVBGSSaveGameBuffer@@@Z",
      "size": 219
     },
     {
      "address": "0x006e0d20",
-     "symbol": "?Lst0044_Data00D4_Load@FUN_006e0d20_t@@QAEXPAVBGSLoadFormBuffer@@@Z",
+     "symbol": "?LoadGame@PathingLOSGridMap@@QAEXPAVBGSLoadFormBuffer@@@Z",
      "size": 347
     },
     {
@@ -204442,7 +204437,7 @@
     },
     {
      "address": "0x006e1020",
-     "symbol": "?BSSimpleArray_PathingLOSGridCell_1024_BSSimpleArray_PathingLOSGridCell_1024@FUN_006e1020_shell@@QAEPAU1@XZ",
+     "symbol": "??0?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAE@XZ",
      "size": 35
     },
     {
@@ -204464,7 +204459,6 @@
     "?ClearMap@FUN_006e03e0_shell@@QAEXXZ": "0x006e03e0",
     "?ClearMap@LOSGridMapReal@@QAEXXZ": "0x006e03e0",
     "?ClearMap@PathingLOSGridMap@fnv_006e05b0@@QAEXXZ": "0x006e03e0",
-    "?DestroyIfFlagged@FUN_006e0560_shell@@QAEPAXI@Z": "0x006e0560",
     "?Lst0044_Data00D4_Arr0004_Load@FUN_006e0480@@QAEXPAUBGSLoadFormBuffer@@@Z": "0x006e0070",
     "?FUN_006e0ed0@FUN_006dfa70_index_shell@@QAEPADPAX@Z": "0x006e0ed0",
     "?FUN_006e10c0@FUN_006e10c0_shell@@QAEXIH@Z": "0x006e10c0",
@@ -204472,24 +204466,14 @@
     "?FUN_008454f0@NavMeshResults@@QAEXI@Z": "0x008454f0",
     "?LoadForm@FormLoadEntry@@QAEXPAUBGSLoadFormBuffer@@@Z": "0x006dfa70",
     "?Reset@PathingLOSGridMap@fnv_006e05b0@@QAEXXZ": "0x006e05b0",
-    "?SaveGame@PathingGrid@@QAEXPAULoadBufferEx@@@Z": "0x006e0c40",
     "?_ref_0084e3a0@NavMesh@@QAEIXZ": "0x0084e3a0",
     "??0?$BSSimpleArray@C$0EAA@@@QAE@XZ": "0x006e1070",
-    "??0?$NiPointer@VNavMesh@@@@QAE@ABV0@@Z": "0x0042fa20",
     "??0B6E01D0Array@@QAE@H@Z": "0x006e0ea0",
     "??0B6E01D0Matrix@@QAE@XZ": "0x00aa5fc0",
-    "??0C6E0730List@fnv_006e0730@@QAE@XZ": "0x006e1020",
-    "??0C6E0A90List@@QAE@XZ": "0x006e1020",
-    "??0FUN_006e0190@@QAE@XZ": "0x006e0190",
-    "??0FUN_006e0730@@QAE@PAV?$NiPointer@VNavMesh@@@@@Z": "0x006e0730",
-    "??0FUN_006e0e80@@QAE@XZ": "0x006e0e80",
-    "??0GridEntryX@@QAE@PBVNavMeshInfo@@@Z": "0x006e0a90",
     "??0Loc14@@QAE@XZ": "0x006c6c60",
     "??0NavMeshRef@@QAE@XZ": "0x0042fb00",
     "??0NiRefObject@@QAE@XZ": "0x004968b0",
     "??0PathingLocation@@QAE@XZ": "0x006dcbb0",
-    "??1?$NiPointer@VNavMesh@@@@QAE@XZ": "0x0042fa40",
-    "??1E04B0Array@@QAE@XZ": "0x006e1050",
     "??1LOSGridLock1C@PathingLOSGridMap@@QAE@XZ": "0x004ff7e0",
     "??1LOSGridMap08@PathingLOSGridMap@@QAE@XZ": "0x006e0f90",
     "??1Loc14@@QAE@XZ": "0x006c6ce0",
@@ -204498,82 +204482,37 @@
     "??2@YAPAXI@Z": "0x00401000",
     "??3@YAXPAX@Z": "0x00401030",
     "??4PathingLocation@@QAEAAV0@ABV0@@Z": "0x006dcce0",
-    "??BGO@@QAEIXZ": "0x00559450",
     "??_7FUN_006e01d0_cls@@6B@": "0x0106ceac",
     "??_7PathingLOSGridMap@@6B@": "0x0106ceac",
-    "??_GE04B0Element@@QAEPAXI@Z": "0x006e0560",
-    "??_GFUN_006e0480@@QAEPAXI@Z": "0x006e0480",
     "?AcquireLock@FUN_00aa6060_shell@@QAEXXZ": "0x00aa6060",
     "?AcquireLock@Sub4c@@QAEXXZ": "0x00aa6060",
     "?Add@NavMeshRefArray@@QAEIABUNavMeshRef@@@Z": "0x0042f850",
     "?Clear@?$BSSimpleArray@C$0EAA@@@QAEX_N@Z": "0x008454f0",
-    "?CopyFrom@FUN_006e0730@fnv_006e0730@@QAEXABV12@@Z": "0x006dfba0",
-    "?CopyFrom@FUN_006e0a90@@QAEXABV1@@Z": "0x006dfb00",
-    "?DAT_0106cef8@@3HA": "0x0106cef8",
     "?Enter@Lock@@QAEXXZ": "0x00aa6060",
-    "?FUN_004b9ba0@CellMap@@QAEPAXXZ": "0x004b9ba0",
-    "?GetNavMeshInfo_0068efb0@NavMesh@@QAEPBVNavMeshInfo@@XZ": "0x0068efb0",
-    "?BSSimpleArray_float_1024_InitialSetup@AX@@QAEXII@Z": "0x006b3eb0",
-    "?FUN_006b7f20@CellMap@@QAEXAAPAXAAIAAPAUPathingCell@@@Z": "0x006b7f20",
     "?Pathing_FindConnectedNavmeshesForLocation@@YAEPAXMPAULoc14@@@Z": "0x006d8a20",
     "?FUN_006e02a0@PathingLOSGridMap@@QAEXXZ": "0x006e02a0",
     "?Initialize_006e0320@PathingLOSGridMap@@QAEXPAXM@Z": "0x006e0320",
-    "?FUN_006e04b0@PathingLOSGridMap@@QAEXXZ": "0x006e04b0",
-    "?ForwardCall_006e0590@FUN_006e0590_shell@@QAEXXZ": "0x006e0590",
-    "?BSSimpleArray_char_1024_dtor@FUN_006e10a0_shell@@QAEXXZ": "0x006e10a0",
-    "?GetHavokWorldObjectCountInSceneGraph_0084e3a0@NavMesh@@QAEIXZ": "0x0084e3a0",
-    "?FUN_00865db0@LoadBufferEx@@QAEXII@Z": "0x00865db0",
-    "?FUN_00865e50@LoadBufferEx@@QAEXPAXII@Z": "0x00865e50",
-    "?StartVariableSizedValue@LoadBufferEx@@QAEIXZ": "0x00865f20",
     "?SaveVariableSizedValue@BGSSaveGameBuffer@@QAEXI@Z": "0x00865f60",
-    "?SaveVariableSizedValue_00865ff0@LoadBufferEx@@QAEXII@Z": "0x00865ff0",
     "?BSReadWriteLock_UnlockWrite@FUN_00aa62e0_shell@@QAEXXZ": "0x00aa62e0",
     "?BSReadWriteLock_UnlockWrite@Sub4c@@QAEXXZ": "0x00aa62e0",
-    "?FindReferenceByFormId@NavMeshLookupView_00693d70@@QAEPAVNavMeshInfo@@XZ": "0x00693d70",
-    "?GetActiveCell@TES@@QAEPAVPathing@@I@Z": "0x0045af00",
-    "?GetAt@?$BSSimpleArray@PAUFormLoadEntry@@$0EAA@@@QAEAAPAUFormLoadEntry@@H@Z": "0x006a7ad0",
-    "?GetAt@?$BSSimpleArray@V?$NiPointer@VNavMesh@@@@$0EAA@@@QAEAAV?$NiPointer@VNavMesh@@@@H@Z": "0x00877a30",
-    "?GetAt@DummyPointerMap@@QAE_NIAAI@Z": "0x00853130",
-    "?GetAt@E04B0Array@@QBEAAPAVE04B0Element@@I@Z": "0x00877a30",
-    "?GetAt@EntryMapX@@QBE_NIAAPAUGridEntryX@@@Z": "0x00853130",
     "?GetElement@?$BSSimpleArray@C$0EAA@@@QAEAACI@Z": "0x006e0ed0",
     "?GetFirstPos@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QBEPAXXZ": "0x004b9ba0",
     "?GetNext@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QBEXAAPAXAAIAAPAVPathingLOSGrid@@@Z": "0x006b7f20",
     "?GetShortValueAtOffset24@PathingLocation@@QAEGXZ": "0x006df760",
-    "?GetSize@?$BSSimpleArray@C$0EAA@@@QAEIXZ": "0x0044ddc0",
-    "?GetSize@?$BSSimpleArray@V?$NiPointer@VNavMesh@@@@$0EAA@@@QAEIXZ": "0x0044ddc0",
-    "?GetSize@E04B0Array@@QAEIXZ": "0x0044ddc0",
     "?InitializeItems@?$BSSimpleArray@C$0EAA@@@QAEXPACI@Z": "0x006e1280",
     "?Leave@Lock@@QAEXXZ": "0x00aa62e0",
     "?Lock@LOSLock@@QAEXXZ": "0x00aa5ff0",
     "?Lock@LockX@@QAEXXZ": "0x00aa6060",
-    "?ReadElementCount@BGSLoadFormBuffer@@QAEHXZ": "0x00864a60",
-    "?ReadFormIdentifier@BGSLoadFormBuffer@@QAE_NPAX@Z": "0x008648e0",
-    "?ReadTypedData@BGSLoadFormBuffer@@QAEXPAXI@Z": "0x00864980",
     "?ReallocateStorage@?$BSSimpleArray@C$0EAA@@@QAEXII@Z": "0x006e12c0",
-    "?RebuildFromNavMesh@FUN_006dfba0_shell@@QAEXPAV?$NiPointer@VNavMesh@@@@@Z": "0x006dfba0",
     "?ReleaseElements@?$BSSimpleArray@C$0EAA@@@QAEXPACI@Z": "0x0072ba80",
     "?RemoveAll@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QAEXXZ": "0x00438af0",
-    "?SaveData@BGSSaveGameBuffer@@QAEXPAXHH@Z": "0x00865e50",
-    "?SetAt@EntryMapX@@QAEXIPAUGridEntryX@@@Z": "0x00844700",
-    "?SetAt@SetAtHelper@@QAEXII@Z": "0x00844700",
-    "?SetObjectType@TESConditionItem@@QAEXH@Z": "0x00600ab0",
-    "?SetSize@?$BSSimpleArray@PAUFormLoadEntry@@$0EAA@@@QAEXI_N@Z": "0x006f2290",
     "?Unlock@LOSLock@@QAEXXZ": "0x00aa62c0",
     "?Unlock@LockX@@QAEXXZ": "0x00aa62e0",
-    "?WriteToBuffer@PathingCell@@QAEXPAULoadBufferEx@@@Z": "0x006dffc0",
     "?_delete@@YAXPAXI@Z": "0x00aa1460",
-    "?g_TES@@3HA": "0x011dea10",
     "___security_cookie": "0x011c16bc",
     "__ehhandler$??0FUN_006e01d0_cls@@QAE@XZ": "0x00f057fe",
-    "__ehhandler$??0FUN_006e0730@fnv_006e0730@@QAE@ABV01@@Z": "0x00f058b8",
-    "__ehhandler$??0FUN_006e0a90@@QAE@ABV0@@Z": "0x00f058b8",
-    "__ehhandler$??1FUN_006e04b0@@QAE@XZ": "0x00f05858",
     "__ehhandler$??1PathingLOSGridMap@@UAE@XZ": "0x00f057fe",
-    "__ehhandler$?AddNavMeshes@FUN_006e05f0_shell@@QAE_NPAV?$BSSimpleArray@V?$NiPointer@VNavMesh@@@@$0EAA@@@@Z": "0x00f05893",
-    "__ehhandler$?Lst0044_Data00D4_Arr0004_Load@FUN_006e0480@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x00eeb8db",
     "__ehhandler$?Initialize_006e0320@PathingLOSGridMap@@QAEXPAXM@Z": "0x00f05828",
-    "__ehhandler$?Lst0044_Data00D4_Load@FUN_006e0d20_t@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x00f1a6bb",
     "??0?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAE@XZ": "0x0042f800",
     "??1?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@UAE@XZ": "0x0042f830",
     "?BuildNavMeshMap@PathingLOSMap@@QAE_NAAV?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@@Z": "0x006e1500",
@@ -204607,7 +204546,53 @@
     "?_Deallocate@?$BSSimpleArray@C$0EAA@@@UAEXPAC@Z": "0x006db090",
     "?_Deallocate@?$BSSimpleArray@I$0EAA@@@UAEXPAI@Z": "0x006db090",
     "?_Reallocate@?$BSSimpleArray@C$0EAA@@@UAEPACPACI@Z": "0x0069b220",
-    "?_Reallocate@?$BSSimpleArray@I$0EAA@@@UAEPAIPAII@Z": "0x0084b630"
+    "?_Reallocate@?$BSSimpleArray@I$0EAA@@@UAEPAIPAII@Z": "0x0084b630",
+    "__ehhandler$?LoadGame@PathingLOSGrid@@QAEXPAVBGSLoadGameBuffer@@@Z": "0x00eeb8db",
+    "__ehhandler$??1PathingLOSGrid@@QAE@XZ": "0x00f05858",
+    "__ehhandler$?AddNavMeshes@PathingLOSGridMap@@QAE_NABV?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@@Z": "0x00f05893",
+    "__ehhandler$??0PathingLOSGrid@@QAE@ABUNavMeshPtr@@@Z": "0x00f058b8",
+    "__ehhandler$??0PathingLOSGrid@@QAE@PAVNavMeshInfo@@@Z": "0x00f058b8",
+    "__ehhandler$?LoadGame@PathingLOSGridMap@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x00f1a6bb",
+    "??0?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAE@XZ": "0x006e1020",
+    "??0PathingLOSGrid@@QAE@ABUNavMeshPtr@@@Z": "0x006e0730",
+    "??0PathingLOSGrid@@QAE@PAVNavMeshInfo@@@Z": "0x006e0a90",
+    "??0PathingLOSGrid@@QAE@XZ": "0x006e0e80",
+    "??0PathingLOSGridCell@@QAE@XZ": "0x006e0190",
+    "??1?$BSSimpleArray@C$0EAA@@@UAE@XZ": "0x006e10a0",
+    "??1?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAE@XZ": "0x006e1050",
+    "??1PathingLOSGrid@@QAE@XZ": "0x006e04b0",
+    "??1PathingLOSGridCell@@QAE@XZ": "0x006e0590",
+    "??_7?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@6B@": "0x0106cef8",
+    "??_G?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAXI@Z": "0x006e1220",
+    "??_GPathingLOSGrid@@QAEPAXI@Z": "0x006e0480",
+    "??_GPathingLOSGridCell@@QAEPAXI@Z": "0x006e0560",
+    "?AddNavMeshes@PathingLOSGridMap@@QAE_NABV?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@@Z": "0x006e05f0",
+    "?Clear@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEX_N@Z": "0x008454f0",
+    "?FUN_00693d70@NavMeshInfoMap@@QAEPAVNavMeshInfo@@I@Z": "0x00693d70",
+    "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00",
+    "?GrowCapacity@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEXI@Z": "0x0084b5c0",
+    "?LoadData@BGSLoadGameBuffer@@QAEXPAXI@Z": "0x00864980",
+    "?LoadGame@PathingLOSGrid@@QAEXPAVBGSLoadGameBuffer@@@Z": "0x006e0070",
+    "?LoadGame@PathingLOSGridCell@@QAEXPAVBGSLoadGameBuffer@@@Z": "0x006dfa70",
+    "?LoadGame@PathingLOSGridMap@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x006e0d20",
+    "?ReadElementCount@BGSLoadGameBuffer@@QAEHXZ": "0x00864a60",
+    "?ReadFormIdentifier@BGSLoadGameBuffer@@QAE_NPAI@Z": "0x008648e0",
+    "?ReallocateStorage@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEXII@Z": "0x0042fc00",
+    "?RebuildFromNavMesh@PathingLOSGrid@@QAEXABUNavMeshPtr@@@Z": "0x006dfba0",
+    "?SaveData@BGSSaveGameBuffer@@QAEXPAXII@Z": "0x00865e50",
+    "?SaveGame@PathingLOSGrid@@QAEXPAVBGSSaveGameBuffer@@@Z": "0x006dffc0",
+    "?SaveGame@PathingLOSGridCell@@QAEXPAVBGSSaveGameBuffer@@@Z": "0x006df9c0",
+    "?SaveGame@PathingLOSGridMap@@QAEXPAVBGSSaveGameBuffer@@@Z": "0x006e0c40",
+    "?SaveVariableSizedValue_00865ff0@BGSSaveGameBuffer@@QAEXII@Z": "0x00865ff0",
+    "?SerializeFormData@BGSSaveGameBuffer@@QAEXII@Z": "0x00865db0",
+    "?SetAt@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QAEXIPAVPathingLOSGrid@@@Z": "0x00844700",
+    "?SetInput@PathingLOSGrid@@QAEXPAVNavMeshInfo@@@Z": "0x006dfb00",
+    "?SetSize@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEXI_N@Z": "0x006f2290",
+    "?StartVariableSizedValue@BGSSaveGameBuffer@@QAEIXZ": "0x00865f20",
+    "?_Allocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@I@Z": "0x008225d0",
+    "?_Deallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEXPAPAVPathingLOSGridCell@@@Z": "0x006db090",
+    "?_Reallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@PAPAV2@I@Z": "0x0084b630",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    },
    "eh_tails": [
     {
@@ -217636,7 +217621,7 @@
     },
     {
      "address": "0x0045af00",
-     "symbol": "?TES_GetNavMeshInfoMap@Owner45A@@QAEPAVNavMeshInfoMap@@XZ",
+     "symbol": "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ",
      "size": 174
     },
     {
@@ -218809,7 +218794,6 @@
     "?g_modelLoader@@3PAUModelLoader@@A": "0x011c3b3c",
     "?g_modelLoader@fnv_0045a520@@3PAUModelLoader@1@A": "0x011c3b3c",
     "?g_pWS458200TES@@3PAUWorldTextureUpdate@@A": "0x011dea10",
-    "?g_pkDataHandler45A@@3PAVTESDataHandler@@A": "0x011c3f2c",
     "?g_thePlayer455490@fnv_00455490@@3PAUQ455490Player@1@A": "0x011dea3c",
     "?g_thePlayer@@3PAUPlayer4512@@A": "0x011dea3c",
     "?gm_GetTickCount@fnv_00459d20@@YAIXZ": "0x00457fe0",
@@ -218874,7 +218858,6 @@
     "__ehhandler$?TES_SetWorldSpace@WorldSpaceAssignment@@QAEXPAUWorldTextureSource@@@Z": "0x00eed4d0",
     "__ehhandler$?TES_PreloadAddonNodes@AddonOwner@@QAEXXZ": "0x00eed563",
     "__ehhandler$?TES_PreloadDefaultModels@TextureLoader@fnv_0045a370@@QAEXXZ": "0x00eed5b8",
-    "__ehhandler$?TES_GetNavMeshInfoMap@Owner45A@@QAEPAVNavMeshInfoMap@@XZ": "0x00eed64b",
     "__ehhandler$?TES_ResetAllMultiBoundNodes@ThisC@fnv_0045bc80@@QAEXEE@Z": "0x00eed6b8",
     "__ehhandler$?LoadWaterTextures@WaterTextureLoader@@QAEXXZ": "0x00eed5f0",
     "__ehhandler$?PreloadModelSettings@PreloadOwner@@QAEXXZ": "0x00eec338",
@@ -219000,7 +218983,9 @@
     "__ehhandler$?RemoveTextureImage@TES@@QAE_NPBDI@Z": "0x00f03808",
     "?EnableLODWaterProcessing@BGSTerrainManager@@SAX_N@Z": "0x006fd1f0",
     "?UNIT_Y@NiPoint3@@2V1@B": "0x011a9478",
-    "?TESTerrainLODManager_UpdateGrass@TerrainLOD@@YAXVNiPoint3@@0M@Z": "0x0057d0a0"
+    "?TESTerrainLODManager_UpdateGrass@TerrainLOD@@YAXVNiPoint3@@0M@Z": "0x0057d0a0",
+    "__ehhandler$?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x00eed64b",
+    "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00"
    },
    "eh_tails": [
     {
@@ -228471,7 +228456,6 @@
     "?Finish@TestIO@fnv_0046ddb0@@QAEXXZ": "0x00456520",
     "?Flush@TestAudio@fnv_0046ddb0@@QAEXXZ": "0x0086ff70",
     "?GetActive@TESFile@@QAE_NXZ": "0x00471d60",
-    "?GetActiveCell@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00",
     "?GetActorBase@Actor@@QAEPAVTESActorBase@@XZ": "0x004181e0",
     "?GetAt@?$NiTArray@PAVBGSAddonNode@@V?$NiTMallocInterface@PAVBGSAddonNode@@@@@@QAEAAPAVBGSAddonNode@@I@Z": "0x00877a30",
     "?GetAt@?$NiTArray@PAVBGSCameraPath@@V?$NiTMallocInterface@PAVBGSCameraPath@@@@@@QAEAAPAVBGSCameraPath@@I@Z": "0x00877a30",
@@ -228879,7 +228863,8 @@
     "??0?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAE@XZ": "0x0042f800",
     "??3NiMemObject@@SAXPAXI@Z": "0x00aa1460",
     "?NiAVObject_SetTranslate@NiAVObject@@QAEXABVNiPoint3@@@Z": "0x00440460",
-    "?Update@NiAVObject@@QAEXAAVNiUpdateData@@@Z": "0x00a59c60"
+    "?Update@NiAVObject@@QAEXAAVNiUpdateData@@@Z": "0x00a59c60",
+    "?GetNavMeshInfoMap@TES@@QAEPAVNavMeshInfoMap@@XZ": "0x0045af00"
    },
    "eh_tails": [
     {
@@ -245727,7 +245712,6 @@
     "?g_01267c24@fnv_005524d0@@3UGlobalObjectO2_0045cf30@1@A": "0x01267c24",
     "?g_BGSSaveLoadGame@@3PAVBGSSaveLoadGame@@A": "0x011ddf38",
     "?g_BGSSaveLoadGame@fnv_00546b10@@3PAVBGSSaveLoadGame@@A": "0x011ddf38",
-    "?g_TES@@3HA": "0x011dea10",
     "?g_TESSaveLoadGame@@3PAUSaveGameRecordWriter@@A": "0x011de45c",
     "?g_TESSaveLoadGame@fnv_004695a0@@3PAUTESSaveLoadGameView@1@A": "0x011de45c",
     "?g_TESSaveLoadGame@fnv_00550340@@3PAUTESSaveLoadGameView@1@A": "0x011de45c",
@@ -245933,7 +245917,8 @@
     "?DecRefCount@NiTexture@@QAEXXZ": "0x00401970",
     "?IncRefCount@NiTexture@@QAEXXZ": "0x0040f6e0",
     "?DecRefCount@NiRefObject@@QAEXXZ": "0x00401970",
-    "?IncRefCount@NiRefObject@@QAEXXZ": "0x0040f6e0"
+    "?IncRefCount@NiRefObject@@QAEXXZ": "0x0040f6e0",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    },
    "literal_symbols": [
     "_kTESObjectCELLCellRefLockEnter"
@@ -261316,7 +261301,6 @@
     "?g_011d3684@@3UInventoryMenuSetting@@A": "0x011d3684",
     "?g_011d4624@@3USaveFormatSetting@@A": "0x011d4624",
     "?g_011de494@fnv_00858730@@3UATM@1@A": "0x011de494",
-    "?g_TES@@3HA": "0x011dea10",
     "?g_TESSaveLoadGame@@3PAVTESSaveLoadGame@@A": "0x011de45c",
     "?g_TESSaveLoadGame@fnv_00484ce0@@3PAVTESSaveLoadGame@@A": "0x011de45c",
     "?g_TESSaveLoadGame@fnv_00484d00@@3PAVTESSaveLoadGame@@A": "0x011de45c",
@@ -261396,7 +261380,8 @@
     "__ref_004839c0": "0x004839c0",
     "__strnicmp": "0x00ec7ec0",
     "_sprintf": "0x00ec623a",
-    "_sprintf_s": "0x00406d00"
+    "_sprintf_s": "0x00406d00",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    }
   },
   {
@@ -555943,7 +555928,6 @@
     "?g_011c786c@fnv_005bac50@@3UFlt@1@A": "0x011c786c",
     "?g_011deca4@@3UGlobalObject_00633c90@@A": "0x011deca4",
     "?g_011dee84@@3V?$NiPointer@VNiNode@@@@A": "0x011dee84",
-    "?g_TES@@3HA": "0x011dea10",
     "?g_bLimbConditionEffectInitialized@@3EA": "0x011c3534",
     "?memcpy@fnv_005a8660@@YAPAXPAXPBXI@Z": "0x00401460",
     "?memset@@YAPAXPAXHI@Z": "0x00403d30",
@@ -555957,7 +555941,8 @@
     "__ehhandler$??1FUN_005a78a0@@UAE@XZ": "0x00ef8ae8",
     "__ehhandler$?CopyFrom@CopyForm@fnv_005a8660@@QAEXPAX@Z": "0x00ef3d26",
     "__real@437f0000": "0x01023cd8",
-    "_memcmp": "0x00ec4835"
+    "_memcmp": "0x00ec4835",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    }
   },
   {
@@ -556079,12 +556064,12 @@
     "?GetEffectID@EffectSetting@@QAEHXZ": "0x0070ec90",
     "?GetFlag@BGSProjectile@@QBE_NI@Z": "0x004fd420",
     "?Pick@Src@@QAEPAURes@@H@Z": "0x005d43c0",
-    "?g_TES@@3HA": "0x011dea10",
     "_FUN_00eca920": "0x00eca920",
     "_Script_GetScaleConditionFunction": "0x0059c930",
     "__logf": "0x004b1460",
     "??_7Reset3DMobIterator_fnv_005d8af0@@6B@": "0x0103cf54",
-    "?Tesscriptfunctions_UpdateState_005d8b10@Reset3DMobIterator_fnv_005d8af0@@QAEXXZ": "0x005d8b10"
+    "?Tesscriptfunctions_UpdateState_005d8b10@Reset3DMobIterator_fnv_005d8af0@@QAEXXZ": "0x005d8b10",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    }
   },
   {
@@ -565635,7 +565620,6 @@
     "?_ref_006815c0@RefObj@@QAEPAXXZ": "0x006815c0",
     "?_ref_006815c0@SDFC0@@QAEXXZ": "0x006815c0",
     "?abs@std@@YAMM@Z": "0x00408840",
-    "?g_TES@@3HA": "0x011dea10",
     "?pathingrequestZero@bounds_detail@@3VNiPoint3@@B": "0x011f426c",
     "_Deallocate": "0x00401030",
     "_FormHeapFreeAndLog_00401030": "0x00401030",
@@ -565685,7 +565669,8 @@
     "?Contains@?$BSSimpleArray@G$0EAA@@@QAE_NABG@Z": "0x0069dee0",
     "?IsTriangleInGridCell@NavMeshGrid@@QAE_NGI@Z": "0x0069da10",
     "?MatchTriangleID@@YA_NABG0@Z": "0x0069b1b0",
-    "?MatchTriangleIndex@@YA_NABGABI@Z": "0x0069b2a0"
+    "?MatchTriangleIndex@@YA_NABGABI@Z": "0x0069b2a0",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    },
    "eh_tails": [
     {
@@ -568930,7 +568915,7 @@
     },
     {
      "address": "0x006df200",
-     "symbol": "?PathingLOSGridCell_Setup@FUN_006df200_Class@@QAEXHH@Z",
+     "symbol": "?Setup@PathingLOSGridCell@@QAEXPAVNavMeshInfo@@I@Z",
      "size": 37
     },
     {
@@ -568945,12 +568930,12 @@
     },
     {
      "address": "0x006dfb00",
-     "symbol": "?SetInput@Owner_006dfb00@fnv_006dfb00@@QAEXPAUInput_006dfb00@2@@Z",
+     "symbol": "?SetInput@PathingLOSGrid@@QAEXPAVNavMeshInfo@@@Z",
      "size": 157
     },
     {
      "address": "0x006dfcb0",
-     "symbol": "??0FUN_006dfcb0@@QAE@HH@Z",
+     "symbol": "??0PathingLOSGridCell@@QAE@PAVNavMeshInfo@@I@Z",
      "size": 99
     },
     {
@@ -568975,7 +568960,7 @@
     },
     {
      "address": "0x006dffc0",
-     "symbol": "?WriteToBuffer@FUN_006dffc0_Class@@QAEXPAUFUN_00865db0_shell@@@Z",
+     "symbol": "?SaveGame@PathingLOSGrid@@QAEXPAVBGSSaveGameBuffer@@@Z",
      "size": 162
     }
    ],
@@ -569040,11 +569025,9 @@
     "?ResolveNavMesh@PathingLocation_Helper@@QAE_NAAUNavMeshPtr@@@Z": "0x006dd610",
     "?ScalarDeletingDestructor@FUN_006c72c0_Class@@QAEPAXI@Z": "0x006c72c0",
     "?SetFromFloat3@FUN_006d61b0_Class@@QAEXPBM@Z": "0x006d61b0",
-    "?SetInput@Owner_006dfb00@fnv_006dfb00@@QAEXPAUInput_006dfb00@2@@Z": "0x006dfb00",
     "?SetLocationData@SetupHelper@@QAEXPAXH0@Z": "0x006dd280",
     "?SetOrigin@Request@TargetTypes@@QAEXABULocation@2@@Z": "0x006d3ac0",
     "?SetPosition@FUN_006db0d0_Class@fnv_006db0d0@@QAEXI@Z": "0x006db0d0",
-    "?WriteToBuffer@FUN_006dffc0_Class@@QAEXPAUFUN_00865db0_shell@@@Z": "0x006dffc0",
     "?_ref_006815c0@Inner04@@QAEXXZ": "0x006815c0",
     "??$FUN_005c3420@VNiPoint3@@@PathingLocation@@QBE?AVNiPoint3@@XZ": "0x005c3420",
     "??$FUN_005c3420@VPodPoint3@@@PathingLocation@@QBE?AVPodPoint3@@XZ": "0x005c3420",
@@ -569055,7 +569038,6 @@
     "??0CF_0081c630@fnv_006c7850@@QAE@XZ": "0x0044dee0",
     "??0CopyTriangle@@QAE@ABUTriangleHandle@@@Z": "0x006d4ce0",
     "??0FUN_0042fb00@@QAE@XZ": "0x0042fb00",
-    "??0FUN_0042fb00@fnv_006dfb00@@QAE@XZ": "0x0042fb00",
     "??0FUN_00435de0@@QAE@M@Z": "0x00435de0",
     "??0FUN_0044cd00_Class@@QAE@PAX00@Z": "0x0044cd00",
     "??0FUN_00699450@@QAE@XZ": "0x00699450",
@@ -569073,7 +569055,6 @@
     "??0FUN_006d5320@@QAE@XZ": "0x006d5320",
     "??0FUN_006dae60@@QAE@XZ": "0x006dae60",
     "??0FUN_006dc370@@QAE@XZ": "0x006dc370",
-    "??0FUN_006e1070@@QAE@XZ": "0x006e1070",
     "??0FUN_006f33b0@@QAE@XZ": "0x006f33b0",
     "??0FUN_006f4f00@@QAE@HHH@Z": "0x006f4f00",
     "??0FUN_0096a2d0@@QAE@XZ": "0x0096a2d0",
@@ -569111,7 +569092,6 @@
     "??0TwoUIntRecord@@QAE@XZ": "0x006815c0",
     "??1AutoMemContext@@QAE@XZ": "0x00404ee0",
     "??1AutoMemHelper@@QAE@XZ": "0x00404ee0",
-    "??1FUN_0042fb00@fnv_006dfb00@@QAE@XZ": "0x0042fa40",
     "??1FUN_006ac0e0@fnv_006d3b40@@QAE@XZ": "0x006ac1b0",
     "??1FUN_006b8420@@UAE@XZ": "0x006b8420",
     "??1FUN_006c63b0@@UAE@XZ": "0x006c63b0",
@@ -569250,7 +569230,6 @@
     "?SubtractIntoVector@Pt6dc@@QBE?AU1@ABU1@@Z": "0x00439ef0",
     "?CompareAndSwapEx@@YA_NPAX00@Z": "0x004491c0",
     "?CompareAndSwapEx@fnv_006c6e60@@YA_NPAXHH@Z": "0x004491c0",
-    "?FUN_0044ddc0@FUN_0044ddc0_shell@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@FUN_006cf340@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@MeshEdgeArray@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@PathDoorArray@@QAEIXZ": "0x0044ddc0",
@@ -569265,7 +569244,6 @@
     "?BGSWorldLocation_GetCellOrWorld@FUN_00527990_shell@@QAE_NPAH0@Z": "0x00527990",
     "?FUN_005582f0@Mesh@@QAEPAUTriangle@@G@Z": "0x005582f0",
     "?GetElementAddress16@PathDoorArray@@QAEAAUDoorStep@@I@Z": "0x00558dd0",
-    "?Modelloader_GetReferencedThis@FUN_00559450_shell@@QAEIXZ": "0x00559450",
     "?Modelloader_GetReferencedThis@FUN_006c73b0@@QAEHXZ": "0x00559450",
     "?Modelloader_GetReferencedThis@MeshPointer@@QAEPAUMesh@@XZ": "0x00559450",
     "?Modelloader_GetReferencedThis@Owner6C74@@QAEIXZ": "0x00559450",
@@ -569281,13 +569259,11 @@
     "?GetEdgeExtraInfo_0068f2c0@Triangle@@QAEGH@Z": "0x0068f2c0",
     "?FUN_0069a690@S0069a690@@QAEPAU1@PBU1@@Z": "0x0069a690",
     "?FUN_0069a690@TriangleHandle@@QAEPAU1@PBUMeshTriangle@@@Z": "0x0069a690",
-    "?FUN_0069ad00@Input_006dfb00@fnv_006dfb00@@QAEEPAUFUN_0042fb00@2@@Z": "0x0069ad00",
     "?Object_GetIndexedValue_006a1440@EdgeArr@@QAEPADI@Z": "0x006a1440",
     "?Object_GetIndexedValue_006a1440@MeshEdgeArray@@QAEPAUMeshEdgeRecord@@I@Z": "0x006a1440",
     "?Object_GetIndexedValue_006a1440@PathEdgeArray@@QAEPAXI@Z": "0x006a1440",
     "?Object_GetIndexedValue_006a1440@TriangleList@@QAEPAUTriangleHandle@@I@Z": "0x006a1440",
     "?BSSimpleArray_NiPoint2_1024_ReallocateBuffer@S5460@@QAEXII@Z": "0x006dc590",
-    "?BSSimpleArray_NiAVObject_1024_GetAt@FUN_006a7ad0_shell@@QAEAAIH@Z": "0x006a7ad0",
     "?FUN_006a8500@Array6daf@@QAEXXZ": "0x006a8500",
     "?FUN_006a8500@FUN_006c8a30_Class@@QAEXXZ": "0x006a8500",
     "?FUN_006a8500@FloatArray6db5@@QAEXXZ": "0x006a8500",
@@ -569369,8 +569345,6 @@
     "?FUN_006dd6a0@PathingLocation@@QAE_NXZ": "0x006dd6a0",
     "?FUN_006dd6f0@PathingLocation@@QAE_NH@Z": "0x006dd6f0",
     "?FUN_006de250@PathingLocation@@QAE_NXZ": "0x006de250",
-    "?PathingLOSGridCell_Setup@FUN_006dfcb0@@QAEXHH@Z": "0x006df200",
-    "?PathingLOSGridCell_SaveGame@FUN_006df9c0_shell@@QAEXPAUFUN_00865db0_shell@@@Z": "0x006df9c0",
     "?FUN_006e4430@Elem6daf@@QAEXABU1@@Z": "0x006e4430",
     "?FUN_006e4430@RetObj@@QAEXPAX@Z": "0x006e4430",
     "?SetMaxDistance_006e5ee0@PathingRequestClosePoint@@QAEXM@Z": "0x006e5ee0",
@@ -569394,8 +569368,6 @@
     "?BSSimpleArray_NiPoint2_1024_AddUninitialized@FUN_0069b030_S@@QAEIXZ": "0x00845460",
     "?FUN_008454f0@FUN_006db720@@QAEXH@Z": "0x008454f0",
     "?GetHavokWorldObjectCountInSceneGraph_0084e3a0@BGSSaveLoadGame@@QAEIXZ": "0x0084e3a0",
-    "?FUN_00865db0@FUN_00865db0_shell@@QAEXII@Z": "0x00865db0",
-    "?SaveVariableSizedValue@FUN_00865f60_shell@@QAEXI@Z": "0x00865f60",
     "?BSSimpleArray_GetOptimalCapacity@FUN_00869600_Class@@QAEIXZ": "0x00869600",
     "?FUN_00877a30@FUN_006cf340@@QAEPAPAXI@Z": "0x00877a30",
     "?BSSimpleArray_NiPoint3_1024_AddUninitialized@FUN_0069b310_S@@QAEIXZ": "0x00978bc0",
@@ -569441,7 +569413,6 @@
     "?NiMalloc@@YAPAXI@Z": "0x00aa1070",
     "?NiPoint3_ZERO@fnv_006cec40@@3VNiPoint3@@A": "0x011f426c",
     "?PruneFreeList@FUN_006c75f0_Class@@QAEXXZ": "0x006c7610",
-    "?RebuildFromNavMesh@Owner_006dfb00@fnv_006dfb00@@QAEXPAUFUN_0042fb00@2@@Z": "0x006dfba0",
     "?RemoveAll@?$NiTMapBase@V?$NiTPointerAllocator@I@@HH@@QAEXXZ": "0x00438af0",
     "?RemoveAll@Arr3520@@QAEX_N@Z": "0x006c6200",
     "?ReserveIndex@PathingSolution@@QAEXABVPathingLocation@@ABVNiPoint3@@@Z": "0x0069f920",
@@ -569480,7 +569451,6 @@
     "__ehhandler$??0FUN_006db7a0@fnv_006db7a0@@QAE@IIPAVScrapHeapBuffer@@@Z": "0x00f054a8",
     "__ehhandler$??0FUN_006db890@@QAE@HHH@Z": "0x00f054d8",
     "__ehhandler$??0FUN_006df180@fnv_006df180@@QAE@XZ": "0x00f056c8",
-    "__ehhandler$??0FUN_006dfcb0@@QAE@HH@Z": "0x00f0575b",
     "__ehhandler$??1FUN_006c6350@@UAE@XZ": "0x00f03b58",
     "__ehhandler$??1FUN_006c6680@@UAE@XZ": "0x00eed008",
     "__ehhandler$??1FUN_006c6a80@@UAE@XZ": "0x00f03bc8",
@@ -569505,7 +569475,6 @@
     "__ehhandler$?FindPathToTarget@fnv_006d3b40@@YA_NPAVPathingRequest@@PAVNiPoint3@@@Z": "0x00f04cea",
     "__ehhandler$?InitializeArray@FUN_006c8a90_Class@@QAEXPADI@Z": "0x00f03ea7",
     "__ehhandler$?Push@TSQueueHandle@fnv_006c6e60@@QAEXABH@Z": "0x00f03cc3",
-    "__ehhandler$?SetInput@Owner_006dfb00@fnv_006dfb00@@QAEXPAUInput_006dfb00@2@@Z": "0x00f055b8",
     "__real@3fe0000000000000": "0x01011588",
     "__real@3fecccccc0000000": "0x0106b9e8",
     "__real@4066800000000000": "0x0104ed58",
@@ -569537,7 +569506,19 @@
     "?SetLOSMapFromSeenTriangles@PathingLOSGrid@@QAE_NABV?$NiPointer@VPathingLOSMap@@@@@Z": "0x006dfd20",
     "?SetLocationSeen@PathingLOSGrid@@QAE_NPAVPathingLocation@@_N@Z": "0x006dfe90",
     "?SetSeenTrianglesFromLOSMap@PathingLOSGrid@@QAE_NABV?$NiPointer@VPathingLOSMap@@@@@Z": "0x006dfd70",
-    "?UpdateNavMeshResults@PathingLOSGridCell@@QAE_NPAVPathingLocation@@_N@Z": "0x006df780"
+    "?UpdateNavMeshResults@PathingLOSGridCell@@QAE_NPAVPathingLocation@@_N@Z": "0x006df780",
+    "__ehhandler$?SetInput@PathingLOSGrid@@QAEXPAVNavMeshInfo@@@Z": "0x00f055b8",
+    "__ehhandler$??0PathingLOSGridCell@@QAE@PAVNavMeshInfo@@I@Z": "0x00f0575b",
+    "??0?$BSSimpleArray@C$0EAA@@@QAE@XZ": "0x006e1070",
+    "??0PathingLOSGridCell@@QAE@PAVNavMeshInfo@@I@Z": "0x006dfcb0",
+    "??1?$BSSimpleArray@C$0EAA@@@UAE@XZ": "0x006e10a0",
+    "?RebuildFromNavMesh@PathingLOSGrid@@QAEXABUNavMeshPtr@@@Z": "0x006dfba0",
+    "?SaveGame@PathingLOSGrid@@QAEXPAVBGSSaveGameBuffer@@@Z": "0x006dffc0",
+    "?SaveGame@PathingLOSGridCell@@QAEXPAVBGSSaveGameBuffer@@@Z": "0x006df9c0",
+    "?SaveVariableSizedValue@BGSSaveGameBuffer@@QAEXI@Z": "0x00865f60",
+    "?SerializeFormData@BGSSaveGameBuffer@@QAEXII@Z": "0x00865db0",
+    "?SetInput@PathingLOSGrid@@QAEXPAVNavMeshInfo@@@Z": "0x006dfb00",
+    "?Setup@PathingLOSGridCell@@QAEXPAVNavMeshInfo@@I@Z": "0x006df200"
    },
    "eh_tails": [
     {
@@ -569703,7 +569684,7 @@
    "functions": [
     {
      "address": "0x006e0e80",
-     "symbol": "?ProcessAndReturnValue_006e0e80@FUN_006e1020_shell@@QAEPAU1@XZ",
+     "symbol": "??0PathingLOSGrid@@QAE@XZ",
      "size": 32
     },
     {
@@ -569733,7 +569714,7 @@
     },
     {
      "address": "0x006e1050",
-     "symbol": "?BSSimpleArray_PathingLOSGridCell_1024_dtor@GlobalObject_00869f00@@QAEXXZ",
+     "symbol": "??1?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAE@XZ",
      "size": 30
     },
     {
@@ -569753,7 +569734,7 @@
     },
     {
      "address": "0x006e1220",
-     "symbol": "?FUN_006e1220@S006e1220@@QAEPAXI@Z",
+     "symbol": "??_G?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAXI@Z",
      "size": 44
     },
     {
@@ -571648,7 +571629,6 @@
     "?DAT_0106c990@fnv_006f2ca0@@3HA": "0x0106c990",
     "?DAT_0106ceb8@@3HA": "0x0106ceb8",
     "?DAT_0106ced8@@3PAXA": "0x0106ced8",
-    "?DAT_0106cef8@@3HA": "0x0106cef8",
     "?DAT_0106d4d4@@3PAXA": "0x0106d4d4",
     "?DAT_0106d4d4@fnv_006e9080@@3HA": "0x0106d4d4",
     "?DAT_0106d63c@@3HA": "0x0106d63c",
@@ -571824,8 +571804,6 @@
     "?CopyOverlappingElements20@FUN_006dc640_Class@@QAEXPAD0I@Z": "0x006dc640",
     "?FUN_006e0f90@FUN_006e0f90_Class@@QAEXXZ": "0x006e0f90",
     "?NiTMapBase_DFALL_NiTMapItem_unsigned_int_PathingLOSGrid_unsigned_int_PathingLOSGrid_dtor@FUN_006e0ff0_Class@@QAEXXZ": "0x006e0ff0",
-    "?BSSimpleArray_PathingLOSGridCell_1024_BSSimpleArray_PathingLOSGridCell_1024@FUN_006e1020_shell@@QAEPAU1@XZ": "0x006e1020",
-    "?BSSimpleArray_PathingLOSGridCell_1024_dtor@GlobalObject_00869f00@@QAEXXZ": "0x006e1050",
     "?ProcessEntries_006e3e70@FUN_006e3d30_cls@@QAEXHHH@Z": "0x006e3e70",
     "?FUN_006e3f10@Derived@@UAEXXZ": "0x006e3a50",
     "?GetPathingGraphNodeAddress@Dummy_006e8f80@@QAEPAXI@Z": "0x006e8f80",
@@ -572268,7 +572246,16 @@
     "?ReallocateStorage@?$BSSimpleArray@C$0EAA@@@QAEXII@Z": "0x006e12c0",
     "?_Allocate@?$BSSimpleArray@C$0EAA@@@UAEPACI@Z": "0x0069b1f0",
     "?_Deallocate@?$BSSimpleArray@C$0EAA@@@UAEXPAC@Z": "0x006db090",
-    "?_Reallocate@?$BSSimpleArray@C$0EAA@@@UAEPACPACI@Z": "0x0069b220"
+    "?_Reallocate@?$BSSimpleArray@C$0EAA@@@UAEPACPACI@Z": "0x0069b220",
+    "??0?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAE@XZ": "0x006e1020",
+    "??0PathingLOSGrid@@QAE@XZ": "0x006e0e80",
+    "??1?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAE@XZ": "0x006e1050",
+    "??_7?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@6B@": "0x0106cef8",
+    "??_G?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAXI@Z": "0x006e1220",
+    "?Clear@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@QAEX_N@Z": "0x008454f0",
+    "?_Allocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@I@Z": "0x008225d0",
+    "?_Deallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEXPAPAVPathingLOSGridCell@@@Z": "0x006db090",
+    "?_Reallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@PAPAV2@I@Z": "0x0084b630"
    },
    "eh_tails": [
     {
@@ -588179,7 +588166,6 @@
     "?_g_thePlayer@@3PAUMatchRef@@A": "0x011dea3c",
     "?_sprintf_s@@YAHPADIPBDZZ": "0x00406d00",
     "?g_011f1ba0@@3VSetting@@A": "0x011f1ba0",
-    "?g_TES@@3HA": "0x011dea10",
     "?g_dataHandler@@3PAUPDataHandler@@A": "0x011c3f2c",
     "?g_defaultVec3@@3UVector3Value@@A": "0x011f426c",
     "?g_scriptKeywords@@3PAUScriptKeywordEntry@@A": "0x011a55b0",
@@ -588232,7 +588218,8 @@
     "$SG96006": "0x0108e9bc",
     "??0TimeoutTimer@@QAE@HMMMM@Z": "0x009a44e0",
     "?AddLight@ShadowSceneNode@@QAEPAVShadowSceneLight@@PAVNiLight@@_N@Z": "0x00b5c940",
-    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990"
+    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990",
+    "?g_TES@@3PAVTES@@A": "0x011dea10"
    }
   },
   {

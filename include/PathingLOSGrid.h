@@ -1,12 +1,14 @@
 #pragma once
 #include "BSSimpleArray.h"
+#include "NavMeshPtr.h"
 #include "NiLayoutCheck.h"
 #include <stddef.h>
 
+class BGSLoadGameBuffer;
+class BGSSaveGameBuffer;
 class NavMeshInfo;
 class PathingLocation;
 class PathingLOSMap;
-struct NavMeshPtr;
 template <class T> class NiPointer;
 
 // The PC folds the handle reads into 00559450. Passing a map here borrows
@@ -18,6 +20,16 @@ public:
     BSSimpleArray<signed char> results;
     NavMeshInfo* info;
     unsigned int identifier;
+
+    PathingLOSGridCell();
+    PathingLOSGridCell(NavMeshInfo* metadata, unsigned int index);
+    ~PathingLOSGridCell();
+    PathingLOSGridCell(const PathingLOSGridCell&) = delete;
+    PathingLOSGridCell& operator=(const PathingLOSGridCell&) = delete;
+
+    void Setup(NavMeshInfo* metadata, unsigned int index);
+    void SaveGame(BGSSaveGameBuffer* buffer);
+    void LoadGame(BGSLoadGameBuffer* buffer);
 
     bool ApplyTriFlags(const NiPointer<PathingLOSMap>& map);
     bool InitFromLookup(const NiPointer<PathingLOSMap>& map);
@@ -31,6 +43,17 @@ public:
     BSSimpleArray<PathingLOSGridCell*> cells;
     NavMeshInfo* info;
 
+    PathingLOSGrid();
+    explicit PathingLOSGrid(NavMeshInfo* metadata);
+    explicit PathingLOSGrid(const NavMeshPtr& mesh);
+    ~PathingLOSGrid();
+    PathingLOSGrid(const PathingLOSGrid&) = delete;
+    PathingLOSGrid& operator=(const PathingLOSGrid&) = delete;
+
+    void SetInput(NavMeshInfo* metadata);
+    void RebuildFromNavMesh(const NavMeshPtr& mesh);
+    void SaveGame(BGSSaveGameBuffer* buffer);
+    void LoadGame(BGSLoadGameBuffer* buffer);
     bool GetNavMesh(NavMeshPtr& mesh);
     bool SetLOSMapFromSeenTriangles(const NiPointer<PathingLOSMap>& map);
     bool SetSeenTrianglesFromLOSMap(const NiPointer<PathingLOSMap>& map);

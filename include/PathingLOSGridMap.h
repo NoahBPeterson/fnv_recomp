@@ -1,9 +1,15 @@
 #pragma once
 #include "NiRefObject.h"
 
-class PathingLocation;
+#include "BSSimpleArray.h"
+#include "NavMeshPtr.h"
+#include <stddef.h>
 
-// pdb: class PathingLOSGridMap, size 0x54 (here 0x48), bases: NiRefObject, 6 members
+class PathingLocation;
+class BGSLoadFormBuffer;
+class BGSSaveGameBuffer;
+
+// pdb: class PathingLOSGridMap, size 0x54, bases: NiRefObject, 6 members
 class PathingLOSGridMap : public NiRefObject
 {
 public:
@@ -34,8 +40,9 @@ public:
     void __thiscall FUN_006e02a0();
     void __thiscall Animation_ResetVtableAndFinishScriptRunLock();
     void* __thiscall FUN_006e0270(unsigned int flags);
-    void FUN_006e04b0();
-    void* __thiscall FUN_006e0480(unsigned int flags);
+    bool AddNavMeshes(const BSSimpleArray<NavMeshPtr>& meshes);
+    void SaveGame(BGSSaveGameBuffer* buffer);
+    void LoadGame(BGSLoadFormBuffer* buffer);
 
     void __thiscall SetLocation(void* p, float f);
     void* __thiscall DestroyAndFree(unsigned int flags);
@@ -47,4 +54,11 @@ public:
     LOSGridLock1C m_1C;
     unsigned char _pad1[0x24];
     float fRadius;
+    float savedValue;
+    unsigned int lockStorage[2];
 };
+
+static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, m_1C) == 0x1c, "PC LOS center");
+static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, savedValue) == 0x48, "PC LOS saved value");
+static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, lockStorage) == 0x4c, "PC LOS lock");
+static_assert(sizeof(void*) != 4 || sizeof(PathingLOSGridMap) == 0x54, "PC LOS grid map");

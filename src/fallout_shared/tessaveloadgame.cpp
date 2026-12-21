@@ -56,7 +56,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/PlayerCharacter.h"
-#include "../../include/TES.h"
+#include "../../include/TESWorldInstance.h"
 #include "../../include/TESDataHandler.h"
 #include "../../include/TESGlobal.h"
 #include "../../include/TESObjectCELL.h"
@@ -2019,7 +2019,6 @@ struct LLD_TESHelper
 };
 
 extern unsigned int DAT_011de464;
-extern int g_TES;
 
 #include <windows.h>
 
@@ -2619,7 +2618,6 @@ void __thiscall FUN_00861ee0_Class::TESSaveLoadGame_SetCurrentVersion(unsigned c
 
 struct TESWorldSpace;
 
-extern int g_TES;
 extern TESBoundObject* g_pLockpickItem;
 extern TESObjectREFR* g_player_861f20;
 extern SaveLoadDataHandler* g_dh_861f20;

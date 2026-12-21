@@ -689,7 +689,7 @@ template class BSSimpleList<LeveledActorEntry*>;
             '    for (auto* world = GetTESWorldSpaceList(); world && world->m_item; world = world->m_pkNext)\n'
             '        world->m_item->InitItem();')
         region_start = compile_files.index('    preglist = (LC3_RegionList*)GetRegionList();')
-        region_end = compile_files.index('    if (g_TES->GetActiveCell())', region_start)
+        region_end = compile_files.index('    if (g_TES->GetNavMeshInfoMap())', region_start)
         compile_files = compile_files[:region_start] + '''
     for (auto* region = static_cast<BSSimpleList<TESRegion*>*>(GetRegionList());
          region && region->m_item; region = region->m_pkNext)

@@ -3516,8 +3516,8 @@ bool TESDataHandler::CompileFiles(bool abDownloadedContentOnly)
         TESForm* pworld = (TESForm*)*pWorldList->_ref_006815c0();
         pWorldList = (LC3_Node*)pWorldList->GetFirst();
     }
-    if (g_TES->GetActiveCell())
-        g_TES->GetActiveCell()->InitItem();
+    if (g_TES->GetNavMeshInfoMap())
+        g_TES->GetNavMeshInfoMap()->InitItem();
     pfileList = ((LC3_DH*)this)->arr1dc.GetSize();
     for (int j = 0; j < pfileList; j++)
     {

@@ -143,9 +143,9 @@ void NavMesh::InitItem()
         ((TESForm*)GetNavMeshInfo_0068efb0())->SetCollisionDisabled(true);
     if (IsDeleted())
     {
-        bool altered = g_TES->GetActiveCell()->FUN_00460340();
+        bool altered = g_TES->GetNavMeshInfoMap()->FUN_00460340();
         SetDeletionState(false);
-        g_TES->GetActiveCell()->SetAltered(altered);
+        g_TES->GetNavMeshInfoMap()->SetAltered(altered);
     }
     else
         InitializeNavMeshData();
@@ -1019,7 +1019,7 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
     if (((TESForm*)this)->IsDeleted())
     {
         ((G00559a40*)((char*)this + 0x1c))->NiRefObject_IncRefCount();
-        ((InfoMapS*)g_TES->GetActiveCell())->RemoveNavMeshInfo(((TESForm*)this)->GetFormID());
+        ((InfoMapS*)g_TES->GetNavMeshInfoMap())->RemoveNavMeshInfo(((TESForm*)this)->GetFormID());
         return false;
     }
     if (*(NavMeshInfo**)((char*)this + 0x104))
@@ -1071,10 +1071,10 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
                     ptri->NavMeshTriangle_ToggleLargeActor();
             }
         }
-        if (!g_TES->GetActiveCell())
+        if (!g_TES->GetNavMeshInfoMap())
             return false;
         *(NavMeshInfo**)((char*)this + 0x104) =
-            g_TES->GetActiveCell()->FUN_00693d70(((TESForm*)this)->GetFormID());
+            g_TES->GetNavMeshInfoMap()->FUN_00693d70(((TESForm*)this)->GetFormID());
         if (!*(NavMeshInfo**)((char*)this + 0x104))
         {
             Warning("MASTERFILE: Did not find matching NavMeshInfo for NavMesh ID %08X, Creating a temporary one",

@@ -7227,72 +7227,12 @@ void Target::TES_CleanupTemporaryParticleCache()
 }
 
 
-extern TESDataHandler* g_pkDataHandler45A;
-
-class Owner45A
-{
-  public:
-    NavMeshInfoMap* TES_GetNavMeshInfoMap();
-
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    NavMeshInfoMap* m_pkNavMeshInfoMap;
-};
-
-// Lazily creates m_pkNavMeshInfoMap when it is null, the data handler exists and is not loading, then returns it.
 // @fnv 0x0045af00
-// src: XBOX_PDB 0x0045af00
-// pdb: TES::GetNavMeshInfoMap | TES.obj | retail, upstream name already matches, high
-NavMeshInfoMap* Owner45A::TES_GetNavMeshInfoMap()
+NavMeshInfoMap* TES::GetNavMeshInfoMap()
 {
-    if (!m_pkNavMeshInfoMap && g_pkDataHandler45A && !g_pkDataHandler45A->GetSaveLoad())
-        m_pkNavMeshInfoMap = new NavMeshInfoMap;
-    return m_pkNavMeshInfoMap;
+    if (!pNavMeshInfoMap && g_dataHandler && !g_dataHandler->GetSaveLoad())
+        pNavMeshInfoMap = new NavMeshInfoMap;
+    return pNavMeshInfoMap;
 }
 
 extern float DAT_01015f5c;

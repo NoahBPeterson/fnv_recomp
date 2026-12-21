@@ -64,7 +64,7 @@ def run():
         for path in (GEOMETRY, 'src/bsshader/tallgrass_cache.h', 'src/bsshader/tallgrass_geometry.h',
                      'src/bsshader/tallgrassgroup.h', 'src/bsshader/tallgrassshaderproperty_decls.h',
                      'include/NiGeometryRTTI.h', 'include/NiPointer.h', 'include/NiRefObject.h', 'include/MemoryManager.h',
-                     'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl', 'include/NiTPointerMap.h', 'include/NiTStringTemplateMap.h',
+                     'include/NiTMapStorage.inl', 'include/NiTMapMutation.inl', 'include/NiTMapLookup.inl', 'include/NiTPointerMap.h', 'include/NiTStringTemplateMap.h',
                      'include/NiTPointerList.h', 'include/NiTListItem.h'):
             dest = out / path
             dest.parent.mkdir(parents=True, exist_ok=True)

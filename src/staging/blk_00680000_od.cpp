@@ -23,7 +23,7 @@
 #include "../../include/GO.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/BSSoundHandle.h"
-#include "../../include/TES.h"
+#include "../../include/TESWorldInstance.h"
 #include "../../include/TESFile.h"
 #include "../../include/TESObjectREFR.h"
 #include "../../include/TESScriptableForm.h"
@@ -1943,7 +1943,6 @@ struct PortalHolder
 {
     void LoadFormRef(void*);
 };
-extern int g_TES;
 struct FUN_0069d1d0_class
 {
     void ReadFromFile(TESFile* file, unsigned int* p);

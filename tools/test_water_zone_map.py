@@ -50,7 +50,7 @@ def run():
     for path in (LIST, EXTRA, 'include/BSExtraData.h', 'include/BaseExtraList.h', 'include/ExtraDataList.h',
                  'include/WaterZone.h', 'include/ExtraWaterZoneMap.h', 'include/NiLayoutCheck.h',
                  'include/NiFixedString.h', 'include/NiGlobalStringTable.h', 'include/MemoryManager.h',
-                 'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl', 'include/NiScalarMapInstances.inl', 'include/NiTMap.h',
+                 'include/NiTMapStorage.inl', 'include/NiTMapMutation.inl', 'include/NiTMapLookup.inl', 'include/NiScalarMapInstances.inl', 'include/NiTMap.h',
                  'include/NiTMapBase.h', 'include/NiTMapItem.h', 'include/DFALL.h', 'include/NiTMapIteration.inl'):
         dest = sources / path
         dest.parent.mkdir(parents=True, exist_ok=True)

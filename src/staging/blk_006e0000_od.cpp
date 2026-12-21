@@ -18,6 +18,7 @@
 #include "../../include/BGSLoadFormBuffer.h"
 #include "../../include/BSScrapArray.h"
 #include "../../include/BSSimpleArray.h"
+#include "../../include/PathingLOSGrid.h"
 #include "../../include/FORenderedMenu.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/TESForm.h"
@@ -177,25 +178,9 @@ bool __thiscall FUN_006ec0d0_Class::BSTCommonMessageQueue_TryPush(int aMessage)
     return result;
 }
 
-struct FUN_006e1020_shell
-{
-    FUN_006e1020_shell* __thiscall BSSimpleArray_PathingLOSGridCell_1024_BSSimpleArray_PathingLOSGridCell_1024();
-    FUN_006e1020_shell* __thiscall ProcessAndReturnValue_006e0e80();
-};
-// src: COMMUNITY 0x006e1020
-FUN_006e1020_shell* __thiscall FUN_006e1020_shell::BSSimpleArray_PathingLOSGridCell_1024_BSSimpleArray_PathingLOSGridCell_1024()
-{
-    return this;
-}
 // @fnv 0x006e0e80
-// src: GUESS 0x006e0e80 (confidence: low)
-// pdb: PathingLOSGrid::PathingLOSGrid | PathingLOSGridMap.obj | debug, object-file gap fill, medium
-FUN_006e1020_shell* __thiscall FUN_006e1020_shell::ProcessAndReturnValue_006e0e80()
-{
-    this->BSSimpleArray_PathingLOSGridCell_1024_BSSimpleArray_PathingLOSGridCell_1024();
-    *(int*)((char*)this + 0x10) = 0;
-    return this;
-}
+PathingLOSGrid::PathingLOSGrid() : info(nullptr)
+{}
 
 extern int DAT_0106ceb8;
 struct FUN_006e0ea0_Class
@@ -214,19 +199,11 @@ int* __thiscall FUN_006e0ea0_Class::NiTMap_unsigned_int_PathingLOSGrid_NiTMap(in
     return (int*)this;
 }
 
-extern int DAT_0106cef8;
-struct GlobalObject_00869f00
-{
-    void __thiscall Clear(bool);
-    void __thiscall BSSimpleArray_PathingLOSGridCell_1024_dtor();
-};
 // @fnv 0x006e1050
-// src: XBOX_DEBUG_PDB 0x006e1050
-// pdb: BSSimpleArray<PathingLOSGridCell *,1024>::~BSSimpleArray<PathingLOSGridCell *,1024> | PathingLOSGridMap.obj | debug, call graph, high
-void __thiscall GlobalObject_00869f00::BSSimpleArray_PathingLOSGridCell_1024_dtor()
+template <>
+BSSimpleArray<PathingLOSGridCell*>::~BSSimpleArray()
 {
-    *reinterpret_cast<int*>(this) = reinterpret_cast<int>(&DAT_0106cef8);
-    this->Clear(true);
+    Clear(true);
 }
 
 // @fnv 0x006e1070
@@ -1310,19 +1287,7 @@ void* __thiscall FUN_006e11f0_Class::FUN_006e11f0(unsigned int flags)
 }
 
 void __cdecl _Deallocate(void*);
-struct S006e1220 : GlobalObject_00869f00
-{
-    void* __thiscall FUN_006e1220(unsigned int);
-};
-// @fnv 0x006e1220
-// pdb: BSSimpleArray<PathingLOSGridCell *,1024>::`scalar deleting destructor' | PathingLOSGridMap.obj | retail, vtable slot, high
-void* __thiscall S006e1220::FUN_006e1220(unsigned int flags)
-{
-    BSSimpleArray_PathingLOSGridCell_1024_dtor();
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
-}
+// 006e1220 is emitted by the virtual destructor of BSSimpleArray<PathingLOSGridCell*>.
 
 // 006e1250 is emitted by the virtual destructor of BSSimpleArray<signed char>.
 
@@ -11174,6 +11139,10 @@ struct FUN_006f2810 : FUN_006f27f0_Class
 {
     const char* m_p;
     ~FUN_006f2810();
+};
+struct GlobalObject_00869f00
+{
+    void __thiscall Clear(bool);
 };
 // Destructor that calls Clear(true) on this, viewed as a GlobalObject_00869f00.
 // @fnv 0x006f2810

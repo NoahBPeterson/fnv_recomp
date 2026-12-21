@@ -1,6 +1,7 @@
 #define FNV64_HKVECTOR4_OWN_DEFAULT
 #define FNV64_HKVECTOR4_OWN_ASSIGN
 // fallout_shared/tesobjectcell.cpp: TESObjectCELL, Owner, Cell, hkpEntityListener and more (325 functions)
+#include "../../include/TESWorldInstance.h"
 #include "../../include/BSRenderedTexture.h"
 #include "../../include/TESAnimationTime.h"
 #include "../../include/NiControllerTypes.h"
@@ -5746,7 +5747,6 @@ struct FUN_00459470_Class
 {
     TESObjectCELL* TES_GetBufferedExteriorCell(int);
 };
-extern int g_TES;
 struct FUN_00557be0_shell
 {
     void TESObjectCELL_ForceLODFadeInLoadedCells();

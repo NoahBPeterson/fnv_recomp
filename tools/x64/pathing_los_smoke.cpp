@@ -107,6 +107,9 @@ struct TES
 {
     TESObjectCELL* pInteriorCell;
     TESObjectCELL** pExteriorBuffer;
+    NavMeshInfo* found = nullptr;
+    TES* GetNavMeshInfoMap() { return this; }
+    NavMeshInfo* FUN_00693d70(unsigned id) { return found && id == found->NavMeshID ? found : nullptr; }
 };
 static TES* g_TES;
 struct
@@ -396,6 +399,80 @@ static void CheckGridArrays()
     assert(!bytes.iSize && !bytes.pBuffer && !bytes.SimpleArrayStorage && !FnvMemory::Size(old));
 }
 
+// In-memory save boundary. The numeric form registry and TES lookup are
+// fixtures. Use the game's actual byte, spacer, count, grid and cell routines.
+#include <cstring>
+struct SaveMode { bool bSimulatedMode; };
+static SaveMode saveMode{};
+static SaveMode* DAT_011de134 = &saveMode;
+static void SaveGameWarning(const char*, ...) { assert(false); }
+static void _fnv_call_845cc0(const char*) { assert(false); }
+static void* __memcpy(void* dst, const void* src, unsigned n) { return std::memcpy(dst, src, n); }
+class NiQuaternion;
+class BGSSaveGameBuffer
+{
+public:
+    char pBuffer[512]{};
+    unsigned iBufferPosition = 0, iBufferSize = sizeof(pBuffer), iDebugOverhead = 0;
+    void ExpandBuffer() { assert(false); }
+    void SaveData(void*, unsigned, unsigned);
+    void SaveData(void*, unsigned, unsigned, unsigned);
+    void WriteAtOffset(void*, unsigned, unsigned);
+    void SaveVariableSizedValue(unsigned);
+    void SerializeFormData(unsigned id, unsigned) { WriteAtOffset(&id, 3, 0); }
+};
+class BGSLoadGameBuffer
+{
+public:
+    char* pBuffer;
+    unsigned iBufferSize;
+    unsigned iBufferPosition = 0;
+    void LoadData(void*, unsigned);
+    void ReadTypedData(NiQuaternion*, unsigned);
+    int ReadElementCount();
+    void ReadFormIdentifier(unsigned* id) { *id = 0; LoadData(id, 3); }
+};
+#include "los_grid_save.inl"
+
+static void CheckGridSave(NavMeshInfo& info)
+{
+    TES world{};
+    g_TES = &world;
+    PathingLOSGrid original;
+    original.info = &info;
+    original.cells.SetSize(2, true);
+    auto* first = original.cells.pBuffer[0] = new PathingLOSGridCell(&info, 0x1020304);
+    auto* second = original.cells.pBuffer[1] = new PathingLOSGridCell(&info, 0);
+    first->allSeen = true;
+    first->results.SetSize(2, true); // Not serialized when allSeen is true.
+    second->results.SetSize(64, true);
+    for (int i = 0; i < 64; ++i)
+        second->results.pBuffer[i] = static_cast<signed char>(i - 32);
+    BGSSaveGameBuffer save;
+    original.SaveGame(&save);
+    const unsigned char prefix[] = {
+        100, 0, 0, '|', 8, '|', 1, '|', 4, 3, 2, 1, '|',
+        0, '|', 0, 0, 0, 0, '|', 1, 1, '|'
+    };
+    assert(save.iBufferPosition == sizeof(prefix) + 128);
+    assert(!std::memcmp(save.pBuffer, prefix, sizeof(prefix)));
+    for (auto* resolved : {&info, static_cast<NavMeshInfo*>(nullptr)})
+    {
+        world.found = resolved;
+        BGSLoadGameBuffer load{save.pBuffer, save.iBufferPosition};
+        PathingLOSGrid restored;
+        restored.LoadGame(&load);
+        assert(load.iBufferPosition == save.iBufferPosition);
+        assert(restored.info == resolved && restored.cells.iSize == 2);
+        auto** items = restored.cells.pBuffer;
+        assert(items[0]->info == resolved && items[1]->info == resolved);
+        assert(items[0]->allSeen && items[0]->identifier == 0x1020304 && !items[0]->results.iSize);
+        assert(!items[1]->allSeen && !items[1]->identifier && items[1]->results.iSize == 64);
+        assert(!std::memcmp(items[1]->results.pBuffer, second->results.pBuffer, 64));
+    }
+    g_TES = nullptr;
+}
+
 static void CheckGridVisibility()
 {
     NavMeshPtr holder;
@@ -444,17 +521,32 @@ static void CheckGridVisibility()
     assert(mesh->CollectTriangleCells(1, selected) == 2 && selected.pBuffer == initial);
     assert(selected.pBuffer[0] == 1 && selected.pBuffer[1] == 3);
 
-    PathingLOSGridCell cells[4]{};
-    PathingLOSGrid los{};
-    los.info = &info;
-    los.cells.pBuffer = los.cells._Allocate(4);
-    los.cells.SimpleArrayStorage = los.cells.iSize = 4;
+    mesh->pNavMeshInfo = &info;
+    CheckGridSave(info);
+    PathingLOSGrid los(holder);
+    assert(los.info == &info && los.cells.iSize == 4 && los.cells.SimpleArrayStorage == 4);
+    auto** cells = los.cells.pBuffer;
     for (unsigned i = 0; i < 4; ++i)
+        assert(cells[i]->info == &info && cells[i]->identifier == i && !cells[i]->allSeen);
+
+    PathingLOSGridCell* first = nullptr;
+    PathingLOSGridCell** slots = nullptr;
     {
-        cells[i].info = &info;
-        cells[i].identifier = i;
-        los.cells.pBuffer[i] = &cells[i];
+        PathingLOSGrid other(&info);
+        assert(other.info == &info && other.cells.iSize == 4 && mesh->GetRefCount() == 1);
+        slots = other.cells.pBuffer;
+        first = slots[0];
+        assert(first != cells[0] && FnvMemory::Size(first) && FnvMemory::Size(slots));
+        first->allSeen = true;
+        other.RebuildFromNavMesh(holder);
+        assert(other.cells.pBuffer == slots && slots[0] == first && first->allSeen);
+        NavMeshInfo unresolved;
+        other.SetInput(&unresolved);
+        assert(!other.info && other.cells.iSize == 4 && slots[0] == first);
     }
+    assert(!FnvMemory::Size(first) && !FnvMemory::Size(slots));
+    PathingLOSGridCell blank;
+    assert(!blank.info && blank.identifier == ~0U && !blank.allSeen);
 
     PathingLocation query{&info, 1, mesh->points[1]};
     NiPointer<PathingLOSMap> map(new PathingLOSMap(query.Location, 5));
@@ -470,37 +562,37 @@ static void CheckGridVisibility()
     scores[1] = 1;
     scores[2] = -3;
     assert(los.SetSeenTrianglesFromLOSMap(map));
-    assert(cells[1].allSeen && !cells[1].results.pBuffer && cells[3].allSeen);
-    assert(!cells[0].allSeen && cells[0].results.pBuffer[1] == -3);
+    assert(cells[1]->allSeen && !cells[1]->results.pBuffer && cells[3]->allSeen);
+    assert(!cells[0]->allSeen && cells[0]->results.pBuffer[1] == -3);
     assert(los.IsLocationSeen(&query));
     assert(los.SetLocationSeen(&query, false) && !los.IsLocationSeen(&query));
     for (auto i : {1u, 3u})
     {
-        assert(!cells[i].allSeen && cells[i].results.iSize == 2);
-        assert(cells[i].results.pBuffer[0] == 1 && cells[i].results.pBuffer[1] == -1);
+        assert(!cells[i]->allSeen && cells[i]->results.iSize == 2);
+        assert(cells[i]->results.pBuffer[0] == 1 && cells[i]->results.pBuffer[1] == -1);
     }
-    assert(cells[0].results.pBuffer[1] == -3 && cells[2].results.pBuffer[1] == -3);
+    assert(cells[0]->results.pBuffer[1] == -3 && cells[2]->results.pBuffer[1] == -3);
     assert(los.SetLOSMapFromSeenTriangles(map));
     assert(scores[1] == -1 && scores[3] == 1 && scores[2] == -3 && scores[0] == 0x7f);
     assert(los.SetLocationSeen(&query, true) && los.IsLocationSeen(&query));
-    assert(cells[1].InitFromLookup(map) && !cells[1].allSeen);
+    assert(cells[1]->InitFromLookup(map) && !cells[1]->allSeen);
     scores[1] = 0x7f;
-    assert(cells[1].InitFromLookup(map) && !cells[1].allSeen);
-    cells[1].results.Clear(false);
-    assert(!cells[1].UpdateNavMeshResults(&query, false));
-    assert(cells[1].ApplyTriFlags(map) && scores[1] == 0 && scores[3] == 1);
+    assert(cells[1]->InitFromLookup(map) && !cells[1]->allSeen);
+    cells[1]->results.Clear(false);
+    assert(!cells[1]->UpdateNavMeshResults(&query, false));
+    assert(cells[1]->ApplyTriFlags(map) && scores[1] == 0 && scores[3] == 1);
     scores[1] = 5;
-    assert(cells[1].InitFromLookup(map) && cells[1].allSeen);
-    assert(cells[1].ApplyTriFlags(map) && scores[1] == 3 && scores[3] == 3);
-    cells[1].identifier = 4;
-    assert(!cells[1].InitFromLookup(map) && !cells[1].ApplyTriFlags(map));
+    assert(cells[1]->InitFromLookup(map) && cells[1]->allSeen);
+    assert(cells[1]->ApplyTriFlags(map) && scores[1] == 3 && scores[3] == 3);
+    cells[1]->identifier = 4;
+    assert(!cells[1]->InitFromLookup(map) && !cells[1]->ApplyTriFlags(map));
     assert(los.SetSeenTrianglesFromLOSMap(map) && los.SetLOSMapFromSeenTriangles(map));
     info.NavMeshID = 777;
-    assert(!cells[0].InitFromLookup(map) && !cells[0].ApplyTriFlags(map));
+    assert(!cells[0]->InitFromLookup(map) && !cells[0]->ApplyTriFlags(map));
     info.NavMeshID = 100;
     info.handle = nullptr;
     assert(!los.SetLocationSeen(&query, true) && !los.IsLocationSeen(&query));
-    assert(!cells[0].InitFromLookup(map));
+    assert(!cells[0]->InitFromLookup(map));
     assert(mesh->GetRefCount() == 3 && map->GetRefCount() == 1);
 }
 

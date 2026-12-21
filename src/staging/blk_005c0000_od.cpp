@@ -6,6 +6,7 @@
 // src/staging/blk_005c0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
+#include "../../include/TESWorldInstance.h"
 #include "../../include/BGSProjectile.h"
 #include "../../include/EffectSetting.h"
 #include "../../include/Reset3DMobIterator.h"
@@ -31,7 +32,6 @@ void* __cdecl CallWithZeroedArgs(void* apArg1, void* apArg2, void* apArg3, void*
     return Script_GetScaleConditionFunction(apArg3, 0, 0, apArg7);
 }
 
-extern int g_TES;
 extern unsigned char DAT_011c7a64;
 unsigned char __cdecl TESWaterSystem_GetWaterEnabled(void);
 // @fnv 0x005d2a50

@@ -1,6 +1,7 @@
 extern "C" unsigned char DAT_01188694[];
 extern "C" unsigned char DAT_01188698[];
 
+#include "../../include/TESWorldInstance.h"
 #include "../../include/SettingT.h"
 #include "NiParticleTypes.h"
 #include "../../include/BSShaderLightingProperty.h"
@@ -395,7 +396,6 @@ struct CP_008c48d0
 extern GlobalObject_0045cfe0 g_011c5b20;
 extern GlobalObject_0045cfe0 g_011c5ae0;
 extern GlobalObject2_0045cfe0 g_011c5c04;
-extern int g_TES;
 // @fnv 0x004a9050
 // src: XBOX_PDB 0x004a9050
 // pdb: BGSSceneInfo::GetLoadedAreaNonActorMemoryBudgetCap | BGSSceneInfo.obj | retail, upstream name already matches, high

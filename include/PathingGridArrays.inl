@@ -1,11 +1,10 @@
 #pragma once
-#include "BSSimpleArray.h"
+#include "PathingLOSGrid.h"
 #include "fnv_native_allocator.h"
 #include <new>
 
-// Included once by PathingLOSGridMap. Only these two scalar arrays have
-// this policy; in particular NavMeshPtr arrays have to release their handles.
-// PC 01016024 and 0106cf0c use ordinary new/delete and the game reallocator.
+// PC 01016024, 0106cf0c and 0106cef8 use ordinary new/delete and the game
+// reallocator. These slots hold scalars or raw pointers, not owning handles.
 
 template <>
 unsigned int* BSSimpleArray<unsigned int>::_Allocate(unsigned int count)
@@ -83,6 +82,82 @@ unsigned int BSSimpleArray<unsigned int>::Add(unsigned int& value)
     unsigned int index = iSize++;
     ::new (pBuffer + index) unsigned int(value);
     return index;
+}
+
+template <>
+PathingLOSGridCell** BSSimpleArray<PathingLOSGridCell*>::_Allocate(unsigned int count)
+{
+    return static_cast<PathingLOSGridCell**>(::operator new(count * sizeof(PathingLOSGridCell*)));
+}
+
+template <>
+void BSSimpleArray<PathingLOSGridCell*>::_Deallocate(PathingLOSGridCell** items)
+{
+    ::operator delete(items);
+}
+
+template <>
+PathingLOSGridCell** BSSimpleArray<PathingLOSGridCell*>::_Reallocate(PathingLOSGridCell** items, unsigned int count)
+{
+    return static_cast<PathingLOSGridCell**>(FnvMemory::Reallocate(items, count * sizeof(PathingLOSGridCell*)));
+}
+
+// 008454f0: the grid destructor, not the array, deletes the cells.
+template <>
+void BSSimpleArray<PathingLOSGridCell*>::Clear(bool freeBuffer)
+{
+    if (pBuffer && freeBuffer)
+    {
+        _Deallocate(pBuffer);
+        pBuffer = nullptr;
+        SimpleArrayStorage = 0;
+    }
+    iSize = 0;
+}
+
+// 0042fc00: only a full array can use the in-place reallocator.
+template <>
+void BSSimpleArray<PathingLOSGridCell*>::ReallocateStorage(unsigned int capacity, unsigned int preserve)
+{
+    if (pBuffer && iSize == SimpleArrayStorage)
+        pBuffer = _Reallocate(pBuffer, capacity);
+    else
+    {
+        PathingLOSGridCell** next = _Allocate(capacity);
+        if (pBuffer)
+        {
+            for (unsigned int i = 0; i < preserve; ++i)
+                next[i] = pBuffer[i];
+            _Deallocate(pBuffer);
+        }
+        pBuffer = next;
+    }
+}
+
+// 0084b5c0: exact reserve after Clear(false), including a shrink.
+template <>
+void BSSimpleArray<PathingLOSGridCell*>::GrowCapacity(unsigned int capacity)
+{
+    if (capacity == SimpleArrayStorage)
+        return;
+    if (iSize > capacity)
+        iSize = capacity;
+    ReallocateStorage(capacity, iSize);
+    SimpleArrayStorage = capacity;
+}
+
+// 006f2290: uninitialized pointer slots are filled immediately by LoadGame.
+template <>
+void BSSimpleArray<PathingLOSGridCell*>::SetSize(unsigned int count, bool shrink)
+{
+    if (!count)
+        Clear(shrink);
+    else
+    {
+        if (count > SimpleArrayStorage || (count < iSize && shrink && count <= (SimpleArrayStorage >> 2)))
+            GrowCapacity(count);
+        iSize = count;
+    }
 }
 
 // 006e1280 performs placement default-initialization, not zero-fill.

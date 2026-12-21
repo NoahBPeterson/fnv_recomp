@@ -2,6 +2,7 @@
 // src/staging/blk_005a0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
+#include "../../include/TESWorldInstance.h"
 #include "../../include/layout_support.h"
 #include "../../include/NiTPointerList.h"
 #define FNV64_BSSIMPLELIST_DEFINED
@@ -78,7 +79,6 @@ void Script_ClearButtonPressed()
     DAT_011cac64 = 0;
 }
 
-extern int g_TES;
 
 struct FUN_00456a60_class
 {
@@ -93,7 +93,6 @@ bool Cmd_ToggleCollisionGeometry_Execute()
     return true;
 }
 
-extern int g_TES;
 extern char DAT_012680fc;
 struct FUN_00456a60_Class
 {
@@ -105,7 +104,7 @@ struct FUN_00456a60_Class
 char __cdecl Cmd_ToggleMaterialGeometry_Execute()
 {
     DAT_012680fc = 1;
-    ((FUN_00456a60_Class*)(int)g_TES)->TES_ToggleCollisionGeometry();
+    ((FUN_00456a60_Class*)g_TES)->TES_ToggleCollisionGeometry();
     DAT_012680fc = 0;
     return 1;
 }

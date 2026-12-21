@@ -71,6 +71,7 @@ class AnimIdle;
 #include "../../../include/BSFadeNode.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/NavMesh.h"
+#include "../../../include/PathingLOSGrid.h"
 #include "../../../include/NavMeshPtr.h"
 #include "../../../include/ObstacleData.h"
 #include "../../../include/ReferenceObstacleArray.h"
@@ -5394,51 +5395,22 @@ void Owner6C5::AttachChildFromSource(Handle6C5& kSource)
     }
 }
 
-struct NavMeshInfoY;
-
-struct InfoEntryY
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    InfoEntryY(NavMeshInfoY* info, unsigned int index);
-};
-struct InfoEntryArrY
-{
-    void* vt;
-    InfoEntryY** data;
-    unsigned int cap;
-    unsigned int count;
-    NavMeshInfoY* m_pNavigationMesh;
-    unsigned int GetSize();
-    void Clear(bool bFree);
-    void SetAllocSize(unsigned int uiSize);
-    unsigned int Add(InfoEntryY*& item);
-    void RebuildFromNavMesh(const NavMeshPtr& aspNavMesh);
-};
-
 // @fnv 0x006dfba0
-// pdb: PathingLOSGrid::Setup | PathingLOSGridMap.obj | debug, call graph (shared callers), high
-// pdb params: aspNavMesh
-// pdb locals: igridCellCount, i
-void InfoEntryArrY::RebuildFromNavMesh(const NavMeshPtr& aspNavMesh)
+void PathingLOSGrid::RebuildFromNavMesh(const NavMeshPtr& mesh)
 {
-    unsigned int ItemUpdateArray = aspNavMesh->GetGridCellCount();
-    if (!m_pNavigationMesh || GetSize() != ItemUpdateArray)
+    const unsigned int count = mesh->GetGridCellCount();
+    if (info && cells.iSize == count)
+        return;
+
+    // The PC clears the pointer slots without freeing their backing store.
+    cells.Clear(false);
+    cells.GrowCapacity(count);
+    for (unsigned int i = 0; i < count; ++i)
     {
-        Clear(false);
-        SetAllocSize(ItemUpdateArray);
-        for (unsigned int i = 0; i < ItemUpdateArray; i++)
-        {
-            InfoEntryY* pEntry = new InfoEntryY((NavMeshInfoY*)GetObstacleNavMeshInfo(aspNavMesh.operator->()), i);
-            Add(pEntry);
-        }
-        m_pNavigationMesh = (NavMeshInfoY*)GetObstacleNavMeshInfo(aspNavMesh.operator->());
+        PathingLOSGridCell* cell = new PathingLOSGridCell(mesh->pNavMeshInfo, i);
+        cells.pBuffer[cells.iSize++] = cell;
     }
+    info = mesh->pNavMeshInfo;
 }
 
 struct FUN_00963d60_shell

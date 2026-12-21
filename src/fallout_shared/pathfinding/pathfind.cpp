@@ -177,18 +177,14 @@ bool Pathing::FindPathingLocation(PathingLocation& aStartLocation, const NiPoint
 {
     return FindPathingLocationOnNavMesh(aStartLocation, aGoalLocation, 0, 0xffff, apReturnIntersectionLocation, apFilter);
 }
-// Looks up key in map and returns the stored TESObjectREFR pointer, or 0 if not found.
+#include "../../../include/NavMeshInfoMap.h"
+#include "../../../include/NiTMapLookup.inl"
+
 // @fnv 0x00693d70
-// pdb: NavMeshInfoMap::GetNavMeshInfo | NavMesh_LoadSave.obj | debug, call graph, medium
-// pdb params: auiNavMeshID
-// pdb locals: pinfo
-TESObjectREFR* Pathing::FindReferenceByFormId(unsigned int key)
+NavMeshInfo* NavMeshInfoMap::FUN_00693d70(unsigned int key)
 {
-    TESObjectREFR* result;
-    if (map.GetAt(key, result))
-        return result;
-    else
-        return 0;
+    NavMeshInfo* result = nullptr;
+    return InfoMap.GetAt(key, result) ? result : nullptr;
 }
 // Computes a path between two PathingLocations under a limit and returns its cost, or FLT_MAX if no path is found.
 // @fnv 0x006d4eb0
@@ -476,7 +472,7 @@ extern TES* g_TES;
 // src: XBOX_PDB 0x006d6f40
 void __cdecl Pathing_GetPotentialNavMeshInfoForLocation(void* apArg)
 {
-    ((PathStub*)g_TES->GetActiveCell())->FindNavMeshInfoForCell(apArg);
+    ((PathStub*)g_TES->GetNavMeshInfoMap())->FindNavMeshInfoForCell(apArg);
 }
 
 namespace fnv_006d6f60 {
@@ -488,7 +484,7 @@ extern TES* g_TES;
 // @fnv 0x006d6f60
 void __cdecl ForwardToPathing(void* apArg1, void* apArg2)
 {
-    ((PathStub*)g_TES->GetActiveCell())->FindNavMeshInfoForCellKey(apArg1, apArg2);
+    ((PathStub*)g_TES->GetNavMeshInfoMap())->FindNavMeshInfoForCellKey(apArg1, apArg2);
 }
 }  // namespace fnv_006d6f60
 

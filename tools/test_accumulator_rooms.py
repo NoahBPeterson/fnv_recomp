@@ -20,7 +20,7 @@ def run(out):
     for path in (core, shader, header, 'include/NiTMap.h', 'include/NiTMapIteration.inl',
                  'include/NiTPointerAllocator.h', 'include/NiFixedString.h', 'include/NiGlobalStringTable.h',
                  'include/NiTPointerMap.h', 'include/NiTMapBase.h', 'include/NiTMapItem.h',
-                 'include/NiLayoutCheck.h', 'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl'):
+                 'include/NiLayoutCheck.h', 'include/NiTMapStorage.inl', 'include/NiTMapMutation.inl', 'include/NiTMapLookup.inl'):
         target = sources / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(port_source((ROOT / path).read_text(encoding='latin1'), path, 'x86'),

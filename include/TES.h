@@ -286,7 +286,7 @@ public:
     static bool GetSelectivePurgeUnusedOnFastTravel();
     void SetAllowUnusedPurge(bool);
     bool GetAllowUnusedPurge();
-    NavMeshInfoMap* GetActiveCell();
+    NavMeshInfoMap* GetNavMeshInfoMap();
     void IsCellAttached(NavMeshInfoMap*);
     BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* GetActiveImageSpaceModifierList()
     {

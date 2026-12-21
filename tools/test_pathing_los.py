@@ -77,9 +77,12 @@ def run(out=OUT):
     grid = '\n'.join((
         part(indices, '// @fnv 0x00438690', 'void __cdecl Deallocate(void*);'),
         part(indices, '// @fnv 0x00438660', 'extern void* DAT_01016058;'),
-        part(STAGING, '// @fnv 0x006e1070', 'struct Copy9'),
+        part(STAGING, '// @fnv 0x006e1050', 'struct Copy9'),
+        part(STAGING, '// @fnv 0x006e0e80', 'extern int DAT_0106ceb8;'),
+        part(grid_map, '// @fnv 0x006e1020', '// @fnv 0x006e05b0'),
+        part(grid_map, '// @fnv 0x006e0590', '// @fnv 0x006a62f0'),
         part(STAGING, '// @fnv 0x006e12c0', '#include "../../include/PathingLOSMap.h"'),
-        part(grid_map, '// @fnv 0x006a62f0', '// @fnv 0x006e0ed0'),
+        part(grid_map, '// @fnv 0x006a62f0', '// @fnv 0x006e08f0'),
         part(grid_map, '// @fnv 0x006e10c0', 'struct Lock\n{'),
         part(util, '// @fnv 0x0069b240', 'namespace fnv_006b39a0'),
         part(triangle, '// @fnv 0x0069dee0', 'struct FUN_0069dfb0_class'),
@@ -93,14 +96,33 @@ def run(out=OUT):
                    'BSSimpleArray<unsigned short, 1024>* NavMesh::GetTrianglesForGridCell(',
                    'BSSimpleArray<unsigned short, 1024>* NavMeshGrid::GetTrianglesForGridCell(',
                    'bool NavMeshGrid::IsTriangleInGridCell(', 'unsigned int NavMesh::CollectTriangleCells('),
-            grid_map: ('bool PathingLOSGrid::GetNavMesh(', 'float PathingLOSMap::GetRatio(',
+            'src/fallout_shared/pathfinding/navmeshobstaclemanager.cpp': (
+                'void PathingLOSGrid::RebuildFromNavMesh(',),
+            grid_map: ('PathingLOSGrid::~PathingLOSGrid(', 'PathingLOSGrid::PathingLOSGrid(const NavMeshPtr&',
+                       'PathingLOSGrid::PathingLOSGrid(NavMeshInfo*', 'bool PathingLOSGrid::GetNavMesh(',
+                       'float PathingLOSMap::GetRatio(',
                        'bool PathingLOSGridCell::InitFromLookup(', 'bool PathingLOSGridCell::UpdateNavMeshResults('),
-            staging_grid: ('bool PathingLOSGridCell::ApplyTriFlags(', 'bool PathingLOSGridCell::IsLocationOnPath(',
+            staging_grid: ('void PathingLOSGridCell::Setup(', 'void PathingLOSGrid::SetInput(',
+                           'PathingLOSGridCell::PathingLOSGridCell(NavMeshInfo*',
+                           'bool PathingLOSGridCell::ApplyTriFlags(', 'bool PathingLOSGridCell::IsLocationOnPath(',
                            'bool PathingLOSGrid::SetSeenTrianglesFromLOSMap(', 'bool PathingLOSGrid::SetLOSMapFromSeenTriangles(',
                            'bool PathingLOSGrid::IsLocationSeen(', 'bool PathingLOSGrid::SetLocationSeen('),
         }),
     ))
     (out / 'los_grid_bodies.inl').write_text(grid, encoding='latin1')
+    persistence = selected_bodies(ROOT, {
+        'src/fallout/misc/saveload/bgssavegamebuffer.cpp': (
+            'void BGSSaveGameBuffer::SaveData(void* data, unsigned int size,',
+            'void BGSSaveGameBuffer::SaveData(void* source, unsigned int length,',
+            'void BGSSaveGameBuffer::WriteAtOffset(', 'void BGSSaveGameBuffer::SaveVariableSizedValue('),
+        'src/fallout/misc/saveload/bgsloadgamebuffer.cpp': (
+            'void BGSLoadGameBuffer::ReadTypedData(NiQuaternion*', 'void BGSLoadGameBuffer::LoadData(',
+            'int BGSLoadGameBuffer::ReadElementCount('),
+        staging_grid: ('void PathingLOSGrid::SaveGame(',),
+        grid_map: ('void PathingLOSGridCell::SaveGame(', 'void PathingLOSGridCell::LoadGame(',
+                   'void PathingLOSGrid::LoadGame('),
+    })
+    (out / 'los_grid_save.inl').write_text(persistence, encoding='latin1')
     native = ROOT / 'tools/x64'
     for option in ('/Od', '/O2'):
         image = out / f'pathing-los-{option[1:]}.exe'

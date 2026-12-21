@@ -742,27 +742,13 @@ void* __thiscall FUN_006dc2f0_Class::BSSimpleArray_float_1024_BSSimpleArray_floa
 }
 }  // namespace fnv_006dc2f0
 
-struct FUN_006df200_Class
-{
-    char m_flag;
-    int m_auiShapeKeys;
-    int m_kPointA;
-    int m_kPointB;
-    int m_iThirdValue;
-    int m_field14;
-    int m_field18;
-    void PathingLOSGridCell_Setup(int a, int b);
-};
-// Clears m_flag and stores the two arguments into m_field14 and m_field18.
 // @fnv 0x006df200
-// src: COMMUNITY 0x006df200
-void FUN_006df200_Class::PathingLOSGridCell_Setup(int aiFirst, int aiSecond)
+void PathingLOSGridCell::Setup(NavMeshInfo* metadata, unsigned int index)
 {
-    m_flag = 0;
-    m_field14 = aiFirst;
-    m_field18 = aiSecond;
+    allSeen = false;
+    info = metadata;
+    identifier = index;
 }
-
 void* __cdecl NiFreeAlias(void*);
 struct FUN_006c63b0_Class
 {
@@ -4389,41 +4375,18 @@ bool PathingLOSGridCell::IsLocationOnPath(PathingLocation* location)
     return false;
 }
 
-namespace fnv_006dfb00 {
-struct FUN_0042fb00
-{
-    int state;
-    FUN_0042fb00();
-    ~FUN_0042fb00();
-};
-struct Input_006dfb00
-{
-    unsigned char FUN_0069ad00(FUN_0042fb00*);
-};
-struct Owner_006dfb00
-{
-    int unk00, unk04, unk08, unk0c;
-    Input_006dfb00* input;
-    void RebuildFromNavMesh(FUN_0042fb00*);
-    void SetInput(Input_006dfb00*);
-};
-// Stores p as input, validates it via FUN_0069ad00 into a local FUN_0042fb00; on failure clears input, otherwise calls RebuildFromNavMesh.
 // @fnv 0x006dfb00
-// pdb: PathingLOSGrid::Setup | PathingLOSGridMap.obj | debug, object-file gap fill, medium
-// pdb params: apNavMeshInfo
-// pdb locals: spmesh
-void Owner_006dfb00::SetInput(Input_006dfb00* apInput)
+void PathingLOSGrid::SetInput(NavMeshInfo* metadata)
 {
-    input = apInput;
-    FUN_0042fb00 local;
-    if (!input->FUN_0069ad00(&local))
+    info = metadata;
+    NavMeshPtr mesh;
+    if (!info->ResolveNavMesh(mesh))
     {
-        input = 0;
+        info = nullptr;
         return;
     }
-    RebuildFromNavMesh(&local);
+    RebuildFromNavMesh(mesh);
 }
-}  // namespace fnv_006dfb00
 
 class FUN_006c63b0
 {
@@ -4999,31 +4962,10 @@ void CrossedTriangleArray::ConstructElements(TwoUIntRecord* elements, unsigned i
         new (elements + index) TwoUIntRecord;
 }
 
-class FUN_006e1070
-{
-  public:
-    FUN_006e1070();
-    ~FUN_006e1070();
-    int unk00;
-};
-
-class FUN_006dfcb0
-{
-  public:
-    int unk00;
-    FUN_006e1070 m_04;
-
-    FUN_006dfcb0(int a, int b);
-    void PathingLOSGridCell_Setup(int a, int b);
-};
-
-// Calls FUN_006df200 with the two constructor arguments.
 // @fnv 0x006dfcb0
-// pdb: PathingLOSGridCell::PathingLOSGridCell | PathingLOSGridMap.obj | debug, object-file gap fill, medium
-// pdb params: apNavMeshInfo, aiGridIndex
-FUN_006dfcb0::FUN_006dfcb0(int a, int b)
+PathingLOSGridCell::PathingLOSGridCell(NavMeshInfo* metadata, unsigned int index)
 {
-    PathingLOSGridCell_Setup(a, b);
+    Setup(metadata, index);
 }
 
 // @fnv 0x006dfd20
@@ -5034,51 +4976,16 @@ bool PathingLOSGrid::SetLOSMapFromSeenTriangles(const NiPointer<PathingLOSMap>& 
     return true;
 }
 
-struct FUN_00559450_shell
-{
-    unsigned int Modelloader_GetReferencedThis();
-};
-struct FUN_0044ddc0_shell
-{
-    unsigned int FUN_0044ddc0();
-};
-struct FUN_00865db0_shell
-{
-    void FUN_00865db0(unsigned int aiFormID, unsigned int aiUnusuedMetaDataArg);
-};
-struct FUN_00865f60_shell
-{
-    void SaveVariableSizedValue(unsigned int value);
-};
-struct FUN_006df9c0_shell
-{
-    void PathingLOSGridCell_SaveGame(FUN_00865db0_shell* apSaveGameBuffer);
-};
-struct FUN_006dffc0_Class
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    FUN_00559450_shell* m_ref;
-    void WriteToBuffer(FUN_00865db0_shell* buffer);
-};
-// Passes a value from m_ref (or 0) and the item count to buffer, then calls FUN_006df9c0 on each item with buffer.
+#include "../../include/BGSSaveGameBuffer.h"
+
 // @fnv 0x006dffc0
-// pdb: PathingLOSGrid::LoadGame | PathingLOSGridMap.obj | retail, object-file run extension, low
-// pdb note: debug build links it to PathingLOSGrid::SaveGame
-// pdb params: apLoadGameBuffer
-// pdb locals: inavmeshID, isaveGameCount, i, plosGridCell
-void FUN_006dffc0_Class::WriteToBuffer(FUN_00865db0_shell* buffer)
+void PathingLOSGrid::SaveGame(BGSSaveGameBuffer* buffer)
 {
-    buffer->FUN_00865db0(m_ref ? m_ref->Modelloader_GetReferencedThis() : 0, 0);
-    unsigned int count = this ? ((FUN_0044ddc0_shell*)this)->FUN_0044ddc0() : 0;
-    ((FUN_00865f60_shell*)buffer)->SaveVariableSizedValue(count);
-    for (unsigned int index = 0; index < count; ++index)
-    {
-        unsigned int* item = &((FUN_006a7ad0_shell*)this)->BSSimpleArray_NiAVObject_1024_GetAt(index);
-        ((FUN_006df9c0_shell*)*item)->PathingLOSGridCell_SaveGame(buffer);
-    }
+    buffer->SerializeFormData(info ? info->NavMeshID : 0, 0U);
+    const unsigned int count = cells.iSize;
+    buffer->SaveVariableSizedValue(count);
+    for (unsigned int i = 0; i < count; ++i)
+        cells.pBuffer[i]->SaveGame(buffer);
 }
 
 namespace s6c7530 {
