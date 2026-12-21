@@ -36,6 +36,7 @@ struct Component final : SkyObject
 
 // Only the dependencies under observation are replaced in this test binary.
 NiColor::NiColor() : r(0), g(0), b(0) {}
+void NiTexture::IncRefCount() { NiRefObject::IncRefCount(); }
 void NiTexture::DecRefCount() { NiRefObject::DecRefCount(); }
 Sky::Sky() : pAtmosphere(nullptr), pStars(nullptr), pSun(nullptr), pClouds(nullptr),
              pMasser(nullptr), pSecunda(nullptr), pPrecip(nullptr), pSkySoundList(new FnvSky::Sounds) {}

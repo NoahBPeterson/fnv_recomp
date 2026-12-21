@@ -2030,7 +2030,7 @@ struct Unk_0097fa10
 // pdb params: apActor
 bool Unk_0097fa10::CombatController_IsActoraCombatTarget(Actor* apActor)
 {
-    return m_pGroup ? m_pGroup->ContainsActor(apActor) : false;
+    return m_pGroup ? m_pGroup->CombatGroup_IsTarget(apActor) : false;
 }
 
 struct FUN_0087a890_shell

@@ -4,6 +4,9 @@
 
 #include "../../include/BSSimpleArray.h"
 #include "../../include/ActorCombatGroup.h"
+#include "../../include/CombatController.h"
+#include "fnv_cover_reservation.h"
+#include <cstring>
 #include "../../include/CombatActor.h"
 #include "../../include/CombatState.h"
 #include "../../include/CombatSearchDoor.h"
@@ -1046,7 +1049,6 @@ void __thiscall FUN_00982c20::Save(BGSSaveFormBuffer* buffer)
 extern "C" void __cdecl Deallocate(void*);
 
 void* __cdecl NiMalloc(unsigned int);
-void* __cdecl memset(void* dst, int val, unsigned int len);
 // @fnv 0x009837b0
 template <>
 NiTMapBase<DFALL<NiTMapItem<unsigned int, ReservedCoverLocation*> >, unsigned int, ReservedCoverLocation*>::NiTMapBase(unsigned int arg)
@@ -1449,7 +1451,6 @@ void __thiscall FUN_00994ea0_class::AppendPair(int aiFirst, int aiSecond)
     *(unsigned int*)((char*)this + 0xdc) += 1;
 }
 
-void* __cdecl memset(void* dst, int value, unsigned int count);
 
 struct FUN_009958b0_Class
 {
@@ -1780,29 +1781,24 @@ FUN_0098f8e0_Class* __thiscall FUN_0098f8e0_Class::CombatTarget_CombatTarget()
     return this;
 }
 
-extern "C" void* __cdecl FUN_00ec7230(char* dst, const char* src, unsigned int size);
-struct FUN_0098f960_class
-{
-    void __thiscall BSSimpleArray_CombatTarget_1024_MoveItems(char* apDestAddr, char* apSrcAddr, unsigned int aiCount);
-};
 // @fnv 0x0098f960
 // src: COMMUNITY 0x0098f960
 // pdb: BSSimpleArray<CombatTarget,1024>::_MoveItems | CombatGroup.obj | debug, call graph (shared callers), high
 // pdb params: apDestAddr, apSrcAddr, aiCount
 // pdb locals: i
-void __thiscall FUN_0098f960_class::BSSimpleArray_CombatTarget_1024_MoveItems(char* apDestAddr, char* apSrcAddr, unsigned int aiCount)
+template <>
+void BSSimpleArray<CombatTarget>::MoveItems(CombatTarget* destination, const CombatTarget* source,
+                                           unsigned int count)
 {
-    if (aiCount <= 0)
-        return;
-    if (apDestAddr < apSrcAddr)
+    if (destination < source)
     {
-        for (unsigned int i = 0; i < aiCount; ++i)
-            FUN_00ec7230(apDestAddr + i * 0x68, apSrcAddr + i * 0x68, 0x68);
+        for (unsigned int i = 0; i < count; ++i)
+            std::memcpy(destination + i, source + i, sizeof(CombatTarget));
     }
-    else if (apDestAddr > apSrcAddr)
+    else if (destination > source)
     {
-        for (int i = (int)aiCount - 1; i >= 0; --i)
-            FUN_00ec7230(apDestAddr + i * 0x68, apSrcAddr + i * 0x68, 0x68);
+        for (unsigned int i = count; i > 0; --i)
+            std::memcpy(destination + i - 1, source + i - 1, sizeof(CombatTarget));
     }
 }
 
@@ -1874,7 +1870,6 @@ FUN_009965c0::FUN_009965c0()
 }
 }  // namespace fnv_009965c0
 
-// Exe 0x00982df0: local storage view; GetFlags binds the folded DWORD-at-+8 accessor 0x0044ddc0.
 struct BlkOffset08View
 {
     unsigned int GetFlags();
@@ -1884,35 +1879,22 @@ struct FUN_00844160_shell
     unsigned int BSSimpleArray_GroupMemberData_1024_GetAt(unsigned int);
 };
 
-struct TESAmmoInitCalls
-{
-    unsigned int GetFieldBC();
-};
-
-
-struct FUN_00982df0_class
-{
-    bool ReservedCoverLocation_CanReserveCoverLocation(unsigned int apCombatController);
-};
 
 // @fnv 0x00982df0
 // src: XBOX_PDB 0x00982df0
 // pdb: ReservedCoverLocation::CanReserveCoverLocation | CombatCoverMap.obj | retail, upstream name already matches, high
 // pdb params: apCombatController
 // pdb locals: i, coverReservation
-bool FUN_00982df0_class::ReservedCoverLocation_CanReserveCoverLocation(unsigned int apCombatController)
+bool ReservedCoverLocation::CanReserveCoverLocation(CombatController* controller)
 {
-    if (apCombatController)
+    if (!controller)
+        return true;
+
+    for (unsigned int i = 0; i < reservations.iSize; ++i)
     {
-        for (unsigned int i = 0; i < ((BlkOffset08View*)this)->GetFlags(); ++i)
-        {
-            unsigned int e = ((FUN_00844160_shell*)this)->BSSimpleArray_GroupMemberData_1024_GetAt(i);
-            if (*(unsigned int*)e == apCombatController)
-                return false;
-            if (((ActorCombatGroup*)((const EffectSetting*)apCombatController)->GetCastSound())
-                    ->ContainsActor((Actor*)((TESAmmoInitCalls*)*(void**)e)->GetFieldBC()))
-                return false;
-        }
+        auto* other = reservations.pBuffer[i].controller;
+        if (other == controller || controller->m_pCombatData->CombatGroup_IsTarget(other->m_pkAttacker))
+            return false;
     }
     return true;
 }
@@ -1970,7 +1952,6 @@ void __cdecl CombatManager_FreeAll()
 
 extern int DAT_0108db5c;
 void* __cdecl _NiMalloc(unsigned int);
-void* __cdecl memset(void* dst, int val, unsigned int len);
 struct FUN_00993990
 {
     int* vtbl;
@@ -4702,61 +4683,22 @@ void CombatGroup::RecenterClusters()
     }
 }
 
-struct FUN_0098f580_Item
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    int m_30;
-    int m_34;
-    int m_38;
-    int m_3c;
-    int m_40;
-    int m_44;
-    int m_48;
-    int m_4c;
-    int m_50;
-    int m_54;
-    int m_58;
-    int m_5c;
-    int m_60;
-    int m_64;
-};
-
-struct FUN_0096a330_class
-{
-    void __thiscall FUN_0098ed80(unsigned int, int);
-    FUN_0098f580_Item* __thiscall GetEntryAt(int);
-};
 
 struct FUN_0098f580_class
 {
-    void* m_00;
-    FUN_0098f580_Item* m_items;
-    unsigned int m_uiItemCount;
-
-    void __thiscall CopyItemsTo(FUN_0096a330_class* destination);
+    void CopyItemsTo(BSSimpleArray<CombatTarget>* destination);
 };
 
 // @fnv 0x0098f580
 // pdb: BSSimpleArray<GroupMemberData,1024>::_Allocate | CombatGroup.obj | debug, object-file run extension, low
 // pdb params: aiSizeInItem
 // pdb locals: pnewBuffer
-void __thiscall FUN_0098f580_class::CopyItemsTo(FUN_0096a330_class* destination)
+void FUN_0098f580_class::CopyItemsTo(BSSimpleArray<CombatTarget>* destination)
 {
-    destination->FUN_0098ed80(m_uiItemCount, 1);
-
-    for (unsigned int index = 0; index < m_uiItemCount; ++index)
-        *destination->GetEntryAt(index) = m_items[index];
+    auto& source = *reinterpret_cast<BSSimpleArray<CombatTarget>*>(this);
+    destination->SetSize(source.iSize, true);
+    for (unsigned int index = 0; index < source.iSize; ++index)
+        *destination->GetAtPointer(static_cast<int>(index)) = source.pBuffer[index];
 }
 
 struct FUN_0098fa00_cls
@@ -5179,7 +5121,6 @@ struct Elem
 };
 void* __cdecl FormHeap_Allocate(unsigned int n);
 void __cdecl FormHeapFreeAndLog_00401030(void* p);
-void* __cdecl memcpy(void* dst, const void* src, unsigned int n);
 struct Arr994350
 {
     Elem** m_items;

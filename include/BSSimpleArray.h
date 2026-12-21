@@ -40,6 +40,8 @@ public:
     void Insert(unsigned int index, T& value);
     void Clear(bool freeBuffer);
     void RemoveAll(bool freeBuffer);
+    void RemoveFast(unsigned int first, unsigned int count);
+    void MoveItems(T* destination, const T* source, unsigned int count);
     void SetSize(unsigned int size, bool shrinkBuffer);
     void UpdateEntryValue(unsigned int, unsigned int);
     void UpdateEntryValue(T* destination, T* source, unsigned int count);

@@ -13,6 +13,7 @@
 #pragma pack(push, 4)
 #include "../../include/Actor.h"
 #include "../../include/PlayerCharacter.h"
+#include "../../include/ActorCombatGroup.h"
 #include "../../include/ActorValueModifierList.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/BGSSaveFormBuffer.h"
@@ -593,20 +594,16 @@ FUN_00937000::FUN_00937000() : SL()
     m_flag = 0;
 }
 
-struct FUN_00986500_shell
-{
-    void RemoveByTarget(int);
-};
-// If the pointer at this+0xd64 is non-null, forwards apActor to its RemoveByTarget method.
 // @fnv 0x0093a660
 // src: XBOX_PDB 0x0093a660
 // pdb: PlayerCharacter::RemoveActorFromPlayercombatList | PlayerCharacter.obj | debug, upstream name already matches, high
 // pdb params: apActor
 void Actor::PlayerCharacter_RemoveActorFromPlayercombatList(Actor* apActor)
 {
-    if (*(void**)((char*)this + 0xd64) == 0)
-        return;
-    ((FUN_00986500_shell*)*(void**)((char*)this + 0xd64))->RemoveByTarget(reinterpret_cast<int>(apActor));
+    static_assert(sizeof(void*) != 4 || offsetof(PlayerCharacter, m_pCombatData) == 0xd64,
+                  "player combat group");
+    if (auto* group = static_cast<PlayerCharacter*>(this)->m_pCombatData)
+        group->RemoveByTarget(apActor);
 }
 
 struct FUN_0093e840_shell : GameTimerRecord

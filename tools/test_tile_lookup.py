@@ -16,12 +16,36 @@ UNITS = ('fnv_native_tile_lookup', 'fnv_native_allocator', 'fnv_native_scene_str
          'combat_storage_smoke')
 
 
-def run(arch, directory):
+def combat_target_bodies(out):
+    """Compile the production target methods without pulling unrelated AI into the scene test."""
+    group = 'src/fallout/ai/combat/combatgroup.cpp'
+    variant = 'src/fallout/ai/combat/combatgroup_iso_variant.cpp'
+    grid = 'src/staging/blk_00960000_od.cpp'
+    cover = 'src/staging/blk_00980000_od.cpp'
+    parts = [
+        section(grid, 'template <>\nCombatTarget* BSSimpleArray<CombatTarget>::GetAtPointer('),
+        section(variant, 'template <>\nCombatTarget& BSSimpleArray<CombatTarget>::GetAt('),
+        section(cover, 'template <>\nvoid BSSimpleArray<CombatTarget>::MoveItems('),
+        section(group, 'template <>\nvoid BSSimpleArray<CombatTarget>::RemoveFast('),
+        section(grid, 'Actor* ActorCombatGroup::CombatGroup_GetTarget('),
+        section(group, 'unsigned int ActorCombatGroup::CombatGroup_GetTargetCount('),
+        section(group, 'CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTarget('),
+        section(group, 'CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTargetForNumericID('),
+        section(group, 'CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTargetForActor('),
+        section(group, 'unsigned char ActorCombatGroup::CombatGroup_IsTarget('),
+        section(group, 'void ActorCombatGroup::CombatGroup_RemoveTarget('),
+        section(group, 'void ActorCombatGroup::RemoveByTarget('),
+        section(cover, 'bool ReservedCoverLocation::CanReserveCoverLocation('),
+    ]
+    (out / 'combat_target_bodies.inl').write_text('\n'.join(parts), encoding='latin1')
+
+
+def run(arch, directory, optimize='/O2'):
     cl, env = find_msvc(arch)
     out = directory / arch
     out.mkdir(parents=True, exist_ok=True)
     prepare_selected_tree(ROOT, out, [], arch)
-    flags = ['/nologo', '/MT', '/O2', '/EHsc', '/Gy', '/MP4', '/std:c++17', '/Zc:sizedDealloc-',
+    flags = ['/nologo', '/MT', optimize, '/EHsc', '/Gy', '/MP4', '/std:c++17', '/Zc:sizedDealloc-',
              '/W4', '/WX', '/wd4099', '/wd4201', '/FIintrin.h']
     if arch == 'x86':
         flags.append('/wd4324')  # Intentional 16-byte alignment of heap blocks on Win32.
@@ -35,6 +59,10 @@ def run(arch, directory):
     flags.append('/I' + str(out / 'include'))
     sources = [str(ROOT / 'tools/x64' / (name + '.cpp')) for name in UNITS]
     sources.append(str(ROOT / 'src/fallout_shared/sky/skyobject.cpp'))
+    if arch == 'x86':
+        combat_target_bodies(out)
+        flags.extend(['/DFNV_TEST_COMBAT_TARGETS', '/I' + str(out)])
+        sources.append(str(ROOT / 'tools/x64/combat_target_smoke.cpp'))
     # The lock lives in two game units; avoid importing unrelated perk and heap code.
     lock_source = out / 'combat_lock_bodies.cpp'
     base = 'src/staging/blk_00aa0000_od.cpp'

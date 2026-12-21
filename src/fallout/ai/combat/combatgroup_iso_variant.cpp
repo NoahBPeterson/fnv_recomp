@@ -96,10 +96,6 @@ struct FUN_00986c40_shell
     ArrHelper arr;
     bool CombatGroup_IsEmpty() const;
 };
-struct FUN_0096a2b0_stub
-{
-    void BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex);
-};
 
 struct FUN_009871c0_shell
 {
@@ -145,11 +141,6 @@ struct FUN_00988790_shell
     BSSimpleArray<NavMeshSearchNode*> m_aiIndexedValues;
     void CombatGroup_GetCombatMember(unsigned int aiIndex) const;
 };
-// src: XBOX_PDB 0x009865d0
-void* __thiscall ActorCombatGroup::CombatGroup_GetCombatTargetForActor(int)
-{
-    return 0;
-}
 struct FUN_0098a310_shell
 {
     int m_field;
@@ -6028,18 +6019,15 @@ struct FUN_00989490_shell
     PathingAvoidNodeArray* __thiscall CombatGroup_CreateFlankingAvoidNodeArray(int apActor, int arDestination, int afExtraRadius, PathingAvoidNodeArray* apExistingAvoidNodeArray);
 };
 
-struct FUN_0096a330_shell
-{
-    void __thiscall GetEntryAt(int state);
-};
 
 // @fnv 0x0096a2b0
 // src: XBOX_PDB 0x0096a2b0
 // pdb: BSSimpleArray<CombatTarget,1024>::GetAt | PlayerCharacter.obj | debug, call graph (shared callers), high
 // pdb params: aiIndex
-void FUN_0096a2b0_stub::BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex)
+template <>
+CombatTarget& BSSimpleArray<CombatTarget>::GetAt(unsigned int index)
 {
-    reinterpret_cast<FUN_0096a330_shell*>(this)->GetEntryAt(aiIndex);
+    return *GetAtPointer(static_cast<int>(index));
 }
 
 // @fnv 0x009865f0

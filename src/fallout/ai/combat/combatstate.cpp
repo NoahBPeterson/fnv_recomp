@@ -2782,11 +2782,11 @@ struct FUN_0099ca00_struct
 // pdb locals: pgroup, itargetCount, i, ptarget, targetLocation, targetWorldLoc
 bool FUN_0099ca00_struct::CombatState_CheckTargetsCoverLOS(void* arg1, Member* pIgnoreMember)
 {
-    ActorCombatGroup* group = (ActorCombatGroup*)field_1C4->GetCastSound();
-    unsigned int count = group->GetVirtualNodeCount();
+    ActorCombatGroup* group = reinterpret_cast<CombatController*>(field_1C4)->m_pCombatData;
+    unsigned int count = group->CombatGroup_GetTargetCount();
     for (unsigned int i = 0; i < count; ++i)
     {
-        Member* member = group->CombatGroup_GetTarget((int)i);
+        Member* member = reinterpret_cast<Member*>(group->CombatGroup_GetTarget(i));
         if (member == pIgnoreMember)
         {
             continue;
@@ -2834,12 +2834,12 @@ struct FUN_0099cb70_struct
 // pdb locals: pgroup, itargetCount, i, ptarget, targetLocation, targetWorldLoc
 void FUN_0099cb70_struct::CollectCastSoundPositions(Arr_006cee30* array)
 {
-    ActorCombatGroup* group = (ActorCombatGroup*)field_1C4->GetCastSound();
-    unsigned int count = group->GetVirtualNodeCount();
+    ActorCombatGroup* group = reinterpret_cast<CombatController*>(field_1C4)->m_pCombatData;
+    unsigned int count = group->CombatGroup_GetTargetCount();
     array->BSSimpleArray_ParentSpaceNode_1024_SetReservedSize(count);
     for (unsigned int i = 0; i < count; ++i)
     {
-        Member* member = group->CombatGroup_GetTarget((int)i);
+        Member* member = reinterpret_cast<Member*>(group->CombatGroup_GetTarget(i));
         Inner097 loc;
         loc.BGSWorldLocation_BGSWorldLocation();
         NiPoint3 pos;

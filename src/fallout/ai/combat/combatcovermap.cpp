@@ -560,10 +560,6 @@ FUN_00983130::~FUN_00983130()
     }
 }
 
-struct CoverItemCalls
-{
-    bool ReservedCoverLocation_CanReserveCoverLocation(unsigned int apCombatController);
-};
 
 struct CoverTargetCalls
 {
@@ -600,7 +596,8 @@ bool FUN_009835d0_cls::TryUseCoverItem(unsigned int key, unsigned int p2, unsign
     item = 0;
     if (FUN_00853130((void*)key, &item))
     {
-        if (!((CoverItemCalls*)item)->ReservedCoverLocation_CanReserveCoverLocation(p3))
+        if (!reinterpret_cast<ReservedCoverLocation*>(item)->CanReserveCoverLocation(
+                reinterpret_cast<CombatController*>(p3)))
         {
             ok = false;
         }

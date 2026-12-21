@@ -9,24 +9,7 @@
 
 #include "BSSimpleArray.h"
 
-class CombatController;
-class CoverLocation;
-
-// 00982e70/00982f40 construct the pair from a controller and a location.
-// Only the occupancy mask following the array is a fixed-width integer.
-struct CoverReservation {
-    CombatController* controller;
-    CoverLocation* location;
-};
-
-class ReservedCoverLocation {
-public:
-    BSSimpleArray<CoverReservation> reservations;
-    unsigned occupied = 0;
-    unsigned char flags[4]{};
-    NiPointer<NiAVObject> geometry;
-    ~ReservedCoverLocation();
-};
+#include "fnv_cover_reservation.h"
 
 class CombatTargetData {
 public:
@@ -55,5 +38,3 @@ static_assert(sizeof(CombatThreatMap) == (sizeof(void*) == 4 ? 0x18 : 0x28), "th
 static_assert(sizeof(CombatTargetMap) == (sizeof(void*) == 4 ? 0x10 : 0x20), "target map");
 static_assert(sizeof(CombatThreat) == (sizeof(void*) == 4 ? 0x30 : 0x38), "threat");
 static_assert(sizeof(CombatTargetData) == (sizeof(void*) == 4 ? 0x14 : 0x20), "target");
-static_assert(sizeof(CoverReservation) == 2 * sizeof(void*), "reservation pair");
-static_assert(sizeof(ReservedCoverLocation) == (sizeof(void*) == 4 ? 0x1c : 0x28), "reservation");

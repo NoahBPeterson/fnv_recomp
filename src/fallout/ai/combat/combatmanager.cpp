@@ -452,12 +452,12 @@ bool FUN_00992d90_shell::UpdateCombatMusic()
         if (pgroup)
         {
             if (reinterpret_cast<bool (__thiscall*)(ActorCombatGroup*)>(&ActorCombatGroup_FUN_0097ef30)(pgroup) ||
-                !reinterpret_cast<PathingSolution*>(pgroup)->GetVirtualNodeCount() ||
+                !pgroup->CombatGroup_GetTargetCount() ||
                 reinterpret_cast<bool (__thiscall*)(ActorCombatGroup*)>(&ActorCombatGroup_FUN_0098a2e0)(pgroup))
             {
                 continue;
             }
-            if (pgroup->ContainsActor(reinterpret_cast<Actor*>(g_thePlayer)))
+            if (pgroup->CombatGroup_IsTarget(reinterpret_cast<Actor*>(g_thePlayer)))
             {
                 float flastDetectedTimeStampStorage;
                 reinterpret_cast<void (__thiscall*)(ActorCombatGroup*, CombatTargetTimestamp*, Actor*)>(
@@ -608,11 +608,11 @@ bool FUN_00992530_shell::CombatManager_GetWanttoHelpGroup(Actor* apActor, Actor*
         ActorCombatGroup* pgroup2 = apActorToHelp->GetCombatGroup();
         if (pgroup2)
         {
-            unsigned int ihelperCount4 = pgroup2->PathingSolution_GetVirtualNodeCount();
+            unsigned int ihelperCount4 = pgroup2->CombatGroup_GetTargetCount();
             unsigned int imemberCount5;
             for (unsigned int i5 = 0; i5 < ihelperCount4; i5++)
             {
-                Actor* phelper2 = reinterpret_cast<Actor*>(pgroup2->CombatGroup_GetTarget(i5));
+                Actor* phelper2 = pgroup2->CombatGroup_GetTarget(i5);
                 if (reinterpret_cast<bool (__thiscall*)(Actor*, Actor*)>(&Actor_FUN_008b0970)(apActor, phelper2))
                     return false;
             }
@@ -1230,10 +1230,10 @@ bool FUN_00992640_shell::CombatManager_GetWantToHelpTarget(Actor* apActor, Actor
     {
         return false;
     }
-    unsigned int iGroupCount = ((PathingSolution*)pgroup)->GetVirtualNodeCount();
+    unsigned int iGroupCount = pgroup->CombatGroup_GetTargetCount();
     for (unsigned int i = 0; i < iGroupCount; ++i)
     {
-        Actor* pGroupMember = reinterpret_cast<Actor*>(pgroup->CombatGroup_GetTarget(i));
+        Actor* pGroupMember = pgroup->CombatGroup_GetTarget(i);
         if (CombatManager_GetWanttoHelpGroup(apActor, pGroupMember))
         {
             return true;
@@ -1263,7 +1263,7 @@ unsigned int FUN_009931c0_shell::CombatManager_GetCombatantCount(Actor* apActor,
     for (unsigned int i = 0; i < ((NiTPrimitiveArray<ActorCombatGroup*>*)this)->GetSize(); i++)
     {
         ActorCombatGroup* pgroup = ((NiTPrimitiveArray<ActorCombatGroup*>*)this)->GetAt(i);
-        if (pgroup && (!apActor || pgroup->ContainsActor(apActor)))
+        if (pgroup && (!apActor || pgroup->CombatGroup_IsTarget(apActor)))
         {
             unsigned int igroupCount = pgroup->GetCount();
             if (igroupCount > 0 && pgroup == _g_thePlayer->GetCombatGroup())

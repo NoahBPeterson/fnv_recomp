@@ -9,9 +9,6 @@ def _replace_body(source, signature, replacement=''):
 
 
 def port_combat(source, path):
-    if path == 'include/ActorCombatGroup.h':
-        # PC 00985d10: slot zero, then the ID passed to the constructor.
-        return source.replace('    int pad;', '    unsigned slot;\n    unsigned id;')
     if path == 'include/CombatManager.h':
         return source.replace('    void ResetFormData();', '''    CombatManager();
     void UpdateMainThread(bool);
@@ -82,9 +79,6 @@ def port_combat(source, path):
                   .replace('DAT_011f1958->', '::g_011f1958->')
                   .replace('g_011f1958->SwapAndDispatch(this, actor);',
                            '::g_011f1958->NotifyCombatGroupRemovedTarget(reinterpret_cast<ActorCombatGroup*>(this), static_cast<Actor*>(actor));')
-                  .replace('reinterpret_cast<FUN_009926e0_shell*>(BGSSaveLoadGlobalDataWorldspacePtr)\n'
-                           '        ->CombatManager_NotifyCombatGroupRemovedTarget(this, *reinterpret_cast<void**>(v));',
-                           '::g_011f1958->NotifyCombatGroupRemovedTarget(reinterpret_cast<ActorCombatGroup*>(this), *reinterpret_cast<Actor**>(v));')
                   .replace('((S00992700*)BGSSaveLoadGlobalDataWorldspacePtr)->CombatManager_NotifyCombatGroupAddedMember(this, apActor);',
                            '::g_011f1958->AddCombatGroupMember(reinterpret_cast<ActorCombatGroup*>(this), reinterpret_cast<Actor*>(apActor));'))
         return source + '''

@@ -2,6 +2,7 @@
 #include "../../../../include/CombatState.h"
 #include "../../../../include/CombatManager.h"
 #include "../../../../include/ActorCombatGroup.h"
+#include "fnv_combat_group.h"
 #include "../../../../include/CombatSearchDoor.h"
 #include "../../../../include/CombatTarget.h"
 // NiPoint3_helper_combatgroup: local type (was include/NiPoint3_helper.h, which had no evidence of one real class); its methods are 0x00439ef0 NiPoint3::operator-
@@ -122,27 +123,19 @@ bool FUN_00986c40_shell::CombatGroup_IsEmpty() const
     return arr.NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty();
 }
 
-struct FUN_0096a2b0_stub
+// The PC shares 005a4320 with other arrays. Here +8 starts the target array.
+unsigned int ActorCombatGroup::CombatGroup_GetTargetCount()
 {
-    void BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex);
-};
-
-// src: XBOX_PDB 0x0096a2b0
-void FUN_0096a2b0_stub::BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex)
-{}
-
-struct FUN_009871c0_shell
-{
-    void CombatGroup_GetCombatTarget(int aiIndex);
-};
+    return reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets.iSize;
+}
 
 // @fnv 0x009871c0
 // src: XBOX_PDB 0x009871c0
 // pdb: CombatGroup::GetCombatTarget | CombatGroup.obj | debug, upstream name already matches, high
 // pdb params: aiIndex
-void FUN_009871c0_shell::CombatGroup_GetCombatTarget(int aiIndex)
+CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTarget(unsigned int index)
 {
-    ((FUN_0096a2b0_stub*)((char*)this + 8))->BSSimpleArray_CombatTarget_1024_GetAt(aiIndex);
+    return &reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets.GetAt(index);
 }
 
 extern double _gModifierZero;
@@ -274,7 +267,7 @@ void FUN_00988790_shell::CombatGroup_GetCombatMember(unsigned int aiIndex) const
 // pdb locals: pcombatTarget
 unsigned char __thiscall ActorCombatGroup::GetByteAtOffset100(int arg)
 {
-    void* result = CombatGroup_GetCombatTargetForActor(arg);
+    CombatTarget* result = CombatGroup_GetCombatTargetForActor(reinterpret_cast<Actor*>(arg));
     if (result)
         return ((unsigned char*)result)[0x64];
     return 0;
@@ -571,7 +564,7 @@ FUN_009863b0::~FUN_009863b0()
 // pdb params: apActor
 unsigned char ActorCombatGroup::CombatGroup_IsTarget(void* apActor)
 {
-    return (CombatGroup_GetCombatTargetForActor((int)apActor) != 0) ? true : false;
+    return CombatGroup_GetCombatTargetForActor(static_cast<Actor*>(apActor)) != nullptr;
 }
 
 namespace fnv_009866d0 {
@@ -678,7 +671,7 @@ struct FUN_009874b0_shell : ActorCombatGroup
 void __thiscall FUN_009874b0_shell::CombatGroup_IncrementAttackerCount(int apTarget)
 {
     CombatTarget* pcombatTarget;
-    pcombatTarget = (CombatTarget*)CombatGroup_GetCombatTargetForActor(apTarget);
+    pcombatTarget = CombatGroup_GetCombatTargetForActor(reinterpret_cast<Actor*>(apTarget));
     if (pcombatTarget)
         ++((unsigned short*)pcombatTarget->pActor)[0x4a / 2];
 }
@@ -695,7 +688,8 @@ struct FUN_009874f0_obj
 // pdb locals: pcombatTarget
 void __thiscall FUN_009874f0_obj::DecrementField4A(int a1)
 {
-    CombatTarget* p = (CombatTarget*)reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_GetCombatTargetForActor(a1);
+    CombatTarget* p = reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_GetCombatTargetForActor(
+        reinterpret_cast<Actor*>(a1));
     if (p)
         (*reinterpret_cast<short*>(p->pActor + 0x4A))--;
 }
@@ -752,7 +746,7 @@ extern float DAT_0108d540;
 CombatTargetTimestamp ActorCombatGroup::GetLastDetectedTimestamp(Actor* apTarget)
 {
     CombatTarget* pcombatTarget;
-    pcombatTarget = (CombatTarget*)CombatGroup_GetCombatTargetForActor((int)apTarget);
+    pcombatTarget = CombatGroup_GetCombatTargetForActor(apTarget);
     if (pcombatTarget)
         return *reinterpret_cast<CombatTargetTimestamp*>(pcombatTarget->pActor + 0x50);
     return CombatTargetTimestamp(-DAT_0108d540);
@@ -782,7 +776,7 @@ struct DetectedTargetLocationQuery
 bool __thiscall DetectedTargetLocationQuery::GetDetectedTargetLocation(Actor* apTarget, CoordinateTriple& arLastDetectedLocation)
 {
     CombatTarget* pcombatTarget;
-    pcombatTarget = (CombatTarget*)((ActorCombatGroup*)this)->CombatGroup_GetCombatTargetForActor((int)apTarget);
+    pcombatTarget = reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_GetCombatTargetForActor(apTarget);
     if (pcombatTarget != 0)
     {
         if (((CoordinateTriple*)((char*)pcombatTarget + 0x18))->_ref_0084e3a0())
@@ -936,32 +930,18 @@ float __thiscall FUN_00985bb0_Class::CombatSearchLocation_GetScore()
     return _f18 - _ts.GetElapsedTime();
 }
 
-struct FUN_00986560_shell
-{
-    char pad[8];
-    void __thiscall CombatGroup_RemoveTarget(int apActor);
-};
-struct FUN_0098ef10_shell
-{
-    void* __thiscall BSSimpleArray_CombatTarget_1024_RemoveFast(int aiIndex);
-    void __thiscall BSSimpleArray_CombatTarget_1024_RemoveFast(int a1, int a2);
-};
-struct FUN_009926e0_shell
-{
-    void __thiscall CombatManager_NotifyCombatGroupRemovedTarget(void* apGroup, void* apTarget);
-};
+extern CombatManager* g_011f1958;
 extern void* BGSSaveLoadGlobalDataWorldspacePtr;
 // @fnv 0x00986560
 // src: XBOX_PDB 0x00986560
 // pdb: CombatGroup::RemoveTarget | CombatGroup.obj | retail, upstream name already matches, high
 // pdb params: apActor
 // pdb locals: i, combatTarget
-void __thiscall FUN_00986560_shell::CombatGroup_RemoveTarget(int apActor)
+void ActorCombatGroup::CombatGroup_RemoveTarget(unsigned int index)
 {
-    void* v = reinterpret_cast<FUN_0098ef10_shell*>(reinterpret_cast<char*>(this) + 8)->BSSimpleArray_CombatTarget_1024_RemoveFast(apActor);
-    reinterpret_cast<FUN_009926e0_shell*>(BGSSaveLoadGlobalDataWorldspacePtr)
-        ->CombatManager_NotifyCombatGroupRemovedTarget(this, *reinterpret_cast<void**>(v));
-    reinterpret_cast<FUN_0098ef10_shell*>(reinterpret_cast<char*>(this) + 8)->BSSimpleArray_CombatTarget_1024_RemoveFast(apActor, 1);
+    auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+    g_011f1958->NotifyCombatGroupRemovedTarget(this, FnvCombat::TargetActor(targets.GetAt(index)));
+    targets.RemoveFast(index, 1);
 }
 
 
@@ -1796,56 +1776,35 @@ void FUN_0098f040_shell::ResizeBufferStorage(unsigned int auiNewSize, bool abFre
     }
 }
 
-struct FUN_00986500_shell : ActorCombatGroup
-{
-    void CombatGroup_RemoveTarget(int apActor);
-    void RemoveByTarget(int target);
-};
-struct FUN_0096a2b0_stub2
-{
-    CombatTarget* BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex);
-};
-// Scans the array at this+8 for a CombatTarget whose first int equals target, then calls FUN_00986560 with that index and returns.
 // @fnv 0x00986500
-// pdb: CombatGroupData::~CombatGroupData | CombatGroup.obj | retail, object-file run extension, low
-// pdb note: debug build links it to CombatGroup::RemoveTarget
-void FUN_00986500_shell::RemoveByTarget(int target)
+// Removal is by pointer identity, not by the form ID used for lookup.
+void ActorCombatGroup::RemoveByTarget(Actor* actor)
 {
-    for (int i = 0; i < ((CombatgroupOffset08View*)((char*)this + 8))->GetFlags(); ++i)
+    auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+    for (unsigned int i = 0; i < targets.iSize; ++i)
     {
-        CombatTarget* combatTarget = ((FUN_0096a2b0_stub2*)((char*)this + 8))->BSSimpleArray_CombatTarget_1024_GetAt(i);
-        if (*(int*)combatTarget == target)
+        if (FnvCombat::TargetActor(targets.GetAt(i)) == actor)
         {
             CombatGroup_RemoveTarget(i);
             return;
         }
     }
 }
-
-
-
-struct FUN_00986610_shell
-{
-    char pad[8];
-    BSSimpleArray<CombatClusterMember> arr;
-    void* CombatGroup_GetCombatTargetForNumericID(unsigned int aiTargetID);
-};
-
-// Scans the combat member array for the first member whose actor's FUN_0084e3a0 result equals value, returning it or null.
 // @fnv 0x00986610
 // src: XBOX_PDB 0x00986610
 // pdb: CombatGroup::GetCombatTargetForNumericID | CombatGroup.obj | debug, upstream name already matches, high
 // pdb params: aiTargetID
 // pdb locals: i, combatTarget
-void* FUN_00986610_shell::CombatGroup_GetCombatTargetForNumericID(unsigned int aiTargetID)
+CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTargetForNumericID(unsigned int formID)
 {
-    for (unsigned int i = 0; i < ((CombatgroupOffset08View*)((char*)this + 8))->GetFlags(); ++i)
+    auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+    for (unsigned int i = 0; i < targets.iSize; ++i)
     {
-        CombatClusterMember* m = (CombatClusterMember*)((FUN_0098ef10_shell*)((char*)this + 8))->BSSimpleArray_CombatTarget_1024_RemoveFast(i);
-        if (((TESForm*)m->pActor)->GetHavokWorldObjectCountInSceneGraph_0084e3a0() == aiTargetID)
-            return m;
+        CombatTarget& target = targets.GetAt(i);
+        if (FnvCombat::TargetActor(target)->iFormID == formID)
+            return &target;
     }
-    return 0;
+    return nullptr;
 }
 
 struct XIdle;
@@ -2267,13 +2226,6 @@ void FUN_0098a390_shell::SetElementValue(unsigned int uiIndex, unsigned int uiVa
 
 
 
-namespace identity {
-
-struct FUN_009871c0_shell
-{
-    CombatTarget* __thiscall CombatGroup_GetCombatTarget(int aiIndex);
-};
-}
 
 struct ActorVirtual
 {
@@ -2569,7 +2521,7 @@ void FUN_0098cf70_shell::CountActorsPerNode()
                 for (; i < uiNodeCount; ++i)
                 {
                     {
-                        CombatTarget* target = reinterpret_cast<identity::FUN_009871c0_shell*>(this)->CombatGroup_GetCombatTarget(i);
+                        CombatTarget* target = reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_GetCombatTarget(i);
                         *reinterpret_cast<short*>(target->pActor + 0x4A) = 0;
                         {
                             unsigned int j = 0;
@@ -5164,31 +5116,21 @@ void SimpleArrayRemove::RemoveArrayTail_0098ebe0(unsigned int uiStart, unsigned 
     uiSize = uiSize - ItemUpdateArray;
 }
 
-unsigned int __cdecl FUN_0042f5a0(unsigned int, unsigned int);
-struct RemovalOperations
-{
-    void FUN_0072ba80(void*, unsigned int);
-    void BSSimpleArray_CombatTarget_1024_MoveItems(void*, void*, unsigned int);
-};
-struct RemovalArray : RemovalOperations
-{
-    void* unk00;
-    char* unk04;
-    unsigned int unk08;
-    void BSSimpleArray_CombatTarget_1024_RemoveFast(unsigned int first, unsigned int count);
-};
 // @fnv 0x0098ef10
 // src: XBOX_PDB 0x0098ef10
 // pdb: BSSimpleArray<CombatTarget,1024>::_MoveItems | CombatGroup.obj | retail, call graph, low
 // pdb note: debug build links it to BSSimpleArray<CombatTarget,1024>::RemoveFast
 // pdb params: apDestAddr, apSrcAddr, aiCount
 // pdb locals: i
-void RemovalArray::BSSimpleArray_CombatTarget_1024_RemoveFast(unsigned int first, unsigned int count)
+template <>
+void BSSimpleArray<CombatTarget>::RemoveFast(unsigned int first, unsigned int count)
 {
-    unsigned int moved = FUN_0042f5a0(unk08 - first - count, count);
-    FUN_0072ba80(unk04 + first * 104, count);
-    BSSimpleArray_CombatTarget_1024_MoveItems(unk04 + first * 104, unk04 + unk08 * 104 - moved * 104, moved);
-    unk08 -= count;
+    // PC 0042f5a0 clamps the fill to the tail. 0072ba80 has no per-item
+    // destruction for this non-owning, trivially copyable record.
+    const unsigned remaining = iSize - first - count;
+    const unsigned moved = remaining < count ? remaining : count;
+    MoveItems(pBuffer + first, pBuffer + (iSize - moved), moved);
+    iSize -= count;
 }
 
 void* operator new(unsigned int uiSize, void* pvWhere);
@@ -8171,9 +8113,7 @@ struct UpdateArray
 {
     int unk00, unk04, unk08, unk0c;
     unsigned int FUN_0044ddc0();
-    UpdateElement* BSSimpleArray_CombatTarget_1024_GetAt(unsigned int);
     UpdateElement* BSSimpleArray_CombatMember_1024_GetAt(unsigned int);
-    void BSSimpleArray_CombatTarget_1024_RemoveFast(unsigned int, unsigned int);
     void RemoveEntries(unsigned int, unsigned int);
 };
 extern CombatManager* DAT_011f1958;
@@ -8248,7 +8188,8 @@ void UpdateOwner::UpdateElements(unsigned int argument)
     for (unsigned int indexFirst2 = 0; indexFirst2 < countFirst; indexFirst2++)
     {
         bool removeFirst = false;
-        UpdateElement* elementFirst = first.BSSimpleArray_CombatTarget_1024_GetAt(indexFirst2);
+        auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+        auto* elementFirst = reinterpret_cast<UpdateElement*>(&targets.GetAt(indexFirst2));
         elementFirst->ResolveStoredActor(argument, this);
         if (elementFirst->data)
             DAT_011f1958->TargetLocalActor(reinterpret_cast<Actor*>(elementFirst->data),
@@ -8257,7 +8198,7 @@ void UpdateOwner::UpdateElements(unsigned int argument)
             removeFirst = true;
         if (removeFirst)
         {
-            first.BSSimpleArray_CombatTarget_1024_RemoveFast(indexFirst2, 1);
+            targets.RemoveFast(indexFirst2, 1);
             indexFirst2--;
             countFirst--;
         }
@@ -9528,7 +9469,7 @@ PathingAvoidNodeArray* __thiscall FUN_00989490_shell::CombatGroup_CreateFlanking
 // src: XBOX_PDB 0x009865d0
 // pdb: CombatGroup::GetCombatTargetForActor | CombatGroup.obj | debug, upstream name already matches, high
 // pdb params: apActor
-void* ActorCombatGroup::CombatGroup_GetCombatTargetForActor(int apActor)
+CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTargetForActor(const Actor* actor)
 {
-    return reinterpret_cast<FUN_00986610_shell*>(this)->CombatGroup_GetCombatTargetForNumericID(reinterpret_cast<TESForm*>(apActor)->GetHavokWorldObjectCountInSceneGraph_0084e3a0());
+    return CombatGroup_GetCombatTargetForNumericID(actor->iFormID);
 }

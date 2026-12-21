@@ -97,12 +97,19 @@ static void CheckCombatLocks(CombatManager& manager)
     CHECK(!lock.m_uiLockState && !lock.m_uiWriterThreadId);
 }
 
+#ifdef FNV_TEST_COMBAT_TARGETS
+void CheckCombatTargets(CombatManager&);
+#endif
+
 void CheckCombatStorage()
 {
     CHECK(!g_011f1958);
     g_011f1958 = new CombatManager;
     auto& m = *g_011f1958;
     CheckCombatLocks(m);
+#ifdef FNV_TEST_COMBAT_TARGETS
+    CheckCombatTargets(m);
+#endif
     CHECK(m.iNextGroupID == 1 && m.fCombatMusicStartedTimeStamp.fTimeStamp == -FLT_MAX);
     CHECK(m.pThreatMap->IsEmpty() && m.pTargetMap->IsEmpty() && m.pCoverMap->IsEmpty());
     CHECK(m.CombatGroups.GetSize() == 0 && m.pLocalActorTargetingMap->IsEmpty());

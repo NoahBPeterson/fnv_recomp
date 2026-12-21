@@ -2407,7 +2407,7 @@ void HighProcess::ActorEntity(TESObjectREFR* reference, Actor* observer, bool& c
                                                             ActorCombatGroup* targetGroup =
                                                                 perceptionContext.target->GetCombatGroup();
                                                             if (targetGroup && origin.observerGroup != targetGroup &&
-                                                                targetGroup->PathingSolution_GetVirtualNodeCount() &&
+                                                                targetGroup->CombatGroup_GetTargetCount() &&
                                                                 !IsGroupAlreadyInList(targetGroup) &&
                                                                 BGSSaveLoadGlobalDataWorldspacePtr->CombatManager_GetWanttoHelpGroup(
                                                                     observer, perceptionContext.target))
@@ -2415,9 +2415,9 @@ void HighProcess::ActorEntity(TESObjectREFR* reference, Actor* observer, bool& c
                                                                 bool help = true;
                                                                 if (g_thePlayer->GetPlayerLevel() >=
                                                                         DAT_011cf414.Int()->i &&
-                                                                    targetGroup->ContainsActor(g_thePlayer) &&
+                                                                    targetGroup->CombatGroup_IsTarget(g_thePlayer) &&
                                                                     (!origin.observerGroup ||
-                                                                     !origin.observerGroup->ContainsActor(g_thePlayer)))
+                                                                     !origin.observerGroup->CombatGroup_IsTarget(g_thePlayer)))
                                                                     help = false;
                                                                 if (help)
                                                                 {
@@ -3710,7 +3710,7 @@ bool HighProcess::ShouldProcessActor(Actor* actor)
                                                                                                                                                                                                                                 targetGroup !=
                                                                                                                                                                                                                                     observerGroup &&
                                                                                                                                                                                                                                 targetGroup
-                                                                                                                                                                                                                                    ->PathingSolution_GetVirtualNodeCount() &&
+                                                                                                                                                                                                                                    ->CombatGroup_GetTargetCount() &&
                                                                                                                                                                                                                                 !IsGroupAlreadyInList(
                                                                                                                                                                                                                                     targetGroup) &&
                                                                                                                                                                                                                                 BGSSaveLoadGlobalDataWorldspacePtr

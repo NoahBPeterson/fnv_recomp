@@ -6,7 +6,7 @@
 #include "../../include/NiTMallocInterface.h"
 #include <stddef.h>
 #include "../../include/SETTING_VALUE.h"
-extern "C" void* __cdecl memcpy(void*, const void*, size_t);
+#include <cstring>
 #pragma intrinsic(memcpy)
 #include "../../include/NiTPointerMap.h"
 class GameSettingCollection;
@@ -17,6 +17,7 @@ struct _RTL_CRITICAL_SECTION;
 
 #include "../../include/Actor.h"
 #include "../../include/ActorCombatGroup.h"
+#include "fnv_combat_group.h"
 // BSSpinLockUnlock_blk_00960000_od: local type (was include/BSSpinLockUnlock.h, which had no evidence of one real class); its methods are 0x0040fba0 BSSpinLock::Unlock, 0x0040fbf0 BSSpinLock::Lock
 class BSSpinLockUnlock_blk_00960000_od
 {
@@ -145,19 +146,16 @@ int FUN_00966a50_Class::PlayerCharacter_GetNumberofNotes()
     return reinterpret_cast<BSSimpleList<TESRace*>*>(reinterpret_cast<char*>(this) + 0x5e4)->ItemsInList();
 }
 
-struct CombatGroupMemberArray
-{
-    Member** BSSimpleArray_CombatTarget_1024_GetAt(int);
-};
 
 
 // @fnv 0x00968630
 // src: XBOX_PDB 0x00968630
 // pdb: CombatGroup::GetTarget | PlayerCharacter.obj | debug, upstream name already matches, high
 // pdb params: aiIndex
-Member* __thiscall ActorCombatGroup::CombatGroup_GetTarget(int aiIndex)
+Actor* ActorCombatGroup::CombatGroup_GetTarget(unsigned int index)
 {
-    return *((CombatGroupMemberArray*)((char*)this + 8))->BSSimpleArray_CombatTarget_1024_GetAt(aiIndex);
+    auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+    return FnvCombat::TargetActor(targets.GetAt(index));
 }
 
 struct Arr
@@ -740,7 +738,6 @@ void* __thiscall FUN_0096a300_Class::FUN_0096a300(unsigned int flags)
 }
 
 void* __cdecl _NiMalloc(unsigned int);
-void* __cdecl memset(void* dst, int c, unsigned int n);
 struct FUN_0096a390_Class
 {
     void* m_vtbl;
@@ -973,7 +970,6 @@ void* __thiscall FUN_00978f40_Class::FUN_00978f40(unsigned int flags)
     return this;
 }
 
-void* __cdecl memset(void* dest, int value, unsigned int count);
 
 struct RegionObjectEntry
 {
@@ -1352,17 +1348,11 @@ float CombatUtilities_GetWorldGravity()
     return _DAT_011f1c00;
 }
 
-struct FUN_0096a330_Class
-{
-    int m_iWordAt00;
-    int m_iWordAt04;
-    char* __thiscall GetEntryAt(int index);
-};
-
 // @fnv 0x0096a330
-char* FUN_0096a330_Class::GetEntryAt(int index)
+template <>
+CombatTarget* BSSimpleArray<CombatTarget>::GetAtPointer(int index)
 {
-    return (char*)m_iWordAt04 + index * 0x68;
+    return pBuffer + index;
 }
 
 struct FUN_0096a670_Class
@@ -6333,7 +6323,7 @@ int CombatController::PlayerCharacter_AttemptYield()
                 CombatActor* old = eb->GetIntAt(index);
                 if (ba || old->FUN_00566950() || old == reinterpret_cast<CombatActor*>(DAT_011dea3c))
                 {
-                    a->RemoveByTarget(old);
+                    a->RemoveByTarget(reinterpret_cast<Actor*>(old));
                 }
                 else if (!ba && cf)
                 {
@@ -6343,15 +6333,15 @@ int CombatController::PlayerCharacter_AttemptYield()
         }
         else
         {
-            a->RemoveByTarget(reinterpret_cast<CombatActor*>(this));
+            a->RemoveByTarget(reinterpret_cast<Actor*>(this));
         }
 
-        for (unsigned int index = 0; index < static_cast<unsigned int>(a->PathingSolution_GetVirtualNodeCount()); index++)
+        for (unsigned int index = 0; index < a->CombatGroup_GetTargetCount(); index++)
         {
-            CombatActor* old = a->CombatGroup_GetTarget(index);
+            CombatActor* old = reinterpret_cast<CombatActor*>(a->CombatGroup_GetTarget(index));
             if (old && old->FUN_00566950() && !old->Actor_IsAngryWithPlayer())
             {
-                a->RemoveByTarget(old);
+                a->RemoveByTarget(reinterpret_cast<Actor*>(old));
                 index--;
                 old->vtable->Remove(old, 0);
             }
@@ -6363,9 +6353,9 @@ int CombatController::PlayerCharacter_AttemptYield()
             CombatActor* b = a->GetIntAt(index);
             q++;
             if (eb)
-                eb->RemoveByTarget(b);
+                eb->RemoveByTarget(reinterpret_cast<Actor*>(b));
             if (ba && cf)
-                cf->RemoveByTarget(b);
+                cf->RemoveByTarget(reinterpret_cast<Actor*>(b));
 
             NiPoint3 p = k.SubtractIntoVector(b->vtable->GetPosition(b));
             float h = p.FUN_004a7290();
@@ -6425,7 +6415,7 @@ int CombatController::PlayerCharacter_AttemptYield()
             if (actor && actor->vtable->GetCleanup(actor))
                 actor->vtable->GetCleanup(actor)->CombatController_ForceStopCombat();
         }
-        while (static_cast<unsigned int>(eb->PathingSolution_GetVirtualNodeCount()) > 0)
+        while (eb->CombatGroup_GetTargetCount() > 0)
         {
             eb->RemoveByTarget(eb->CombatGroup_GetTarget(0u));
         }
