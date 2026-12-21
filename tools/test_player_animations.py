@@ -26,7 +26,10 @@ def animation_unit(sources):
 #include "NiTMallocInterface.h"
 #include "fnv_idle_manager.h"
 '''
-    unit += body('bscore/bssimplelist.cpp', '// Default constructor for BSSimpleList', '#include <windows.h>')
+    # Animation lists use only the generic methods, not the image-space
+    # and terrain specializations that follow them.
+    unit += body('bscore/bssimplelist.cpp', '// Default constructor for BSSimpleList',
+                 'template<class T> void RemoveSourceItem(')
     unit += 'template class BSSimpleList<const char*>;\n'
     unit += body('fallout_shared/bgscamerapath.cpp', 'NiFormArray::NiFormArray()', '// Returns the number of child paths')
     unit += body('gamebryo2.2/corelibs/nimain/nitlargearray.inl', '// @fnv 0x00864280')

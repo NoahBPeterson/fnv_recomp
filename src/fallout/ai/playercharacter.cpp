@@ -1,4 +1,5 @@
 #include "../../../include/InterfaceManager.h"
+#include "../../../include/PlayerGlobals.h"
 #include "VATS.h"
 #include "../../../include/SettingT.h"
 #include "../../../include/BSFadeMultipliers.h"
@@ -151,6 +152,9 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 #pragma intrinsic(memcpy)
 #undef __vecDelDtor
+
+// The game publishes this pointer before registering the player as form 0x14.
+PlayerCharacter* g_thePlayer = nullptr;
 
 // BSAudio's shared declarations still return legacy sound-handle types.
 // Supply the real return type here until those declarations are migrated.
@@ -11696,7 +11700,6 @@ namespace fnv_0093e530 {
 
 
 extern bool DAT_011f21d1;
-extern PlayerCharacter* _g_thePlayer;
 
 
 using ::SettingT;
@@ -11752,7 +11755,7 @@ void PlayerQuestNotificationOperations::PlayerCharacter_SetSlowMoCamera(int pTar
         }
         else
         {
-            DAT_011f21d1 = !_g_thePlayer->PlayerCharacter_Is3rdPerson();
+            DAT_011f21d1 = !::g_thePlayer->PlayerCharacter_Is3rdPerson();
         }
         g_011f2250.ForceTargetKillShot(reinterpret_cast<TESObjectREFR*>(pTarget), eLimb);
         if (this->Actor_GetIronSights())
@@ -11765,14 +11768,13 @@ void PlayerQuestNotificationOperations::PlayerCharacter_SetSlowMoCamera(int pTar
         fVATSTimer *= 0.4000000059604645;
     }
 
-    if (!_g_thePlayer->GetActorValue(ActorValue::ActorValue__Index_TURBO))
+    if (!::g_thePlayer->GetActorValue(ActorValue::ActorValue__Index_TURBO))
     {
         CopyGlobalFloat();
     }
 }
 }  // namespace fnv_0093e530
 
-extern PlayerCharacter* _g_thePlayer;
 extern void* BGSSaveLoadGlobalDataWorldspacePtr;
 struct FUN_009869a0_shell
 {
@@ -11806,7 +11808,7 @@ void FUN_009444d0_shell::PlayerCharacter_UpdatePlayerCombat(float afDelta)
         *(float*)((char*)this + 0xd6c) = 0.0f;
     iplayerCombatantLostCount = 0;
     iplayerCombatantCount = ((CombatManager*)BGSSaveLoadGlobalDataWorldspacePtr)
-                                ->GetCombatantCount(_g_thePlayer, &iplayerCombatantLostCount);
+                                ->GetCombatantCount(::g_thePlayer, &iplayerCombatantLostCount);
     if (iplayerCombatantCount > 0)
     {
         *(bool*)((char*)this + 0xdf0) = true;
@@ -28777,7 +28779,6 @@ struct ChallengeNode
 bool FUN_005ac740();
 void Interface_PlayMenuSound(int iType);
 int __fastcall PlayerCharacter_GetActiveQuest(void* pkPlayer);
-extern void* g_thePlayer;
 struct FUN_009528c0_shell
 {
     char pad000[0x6b0];
@@ -28874,7 +28875,7 @@ struct FUN_00952c30_shell : PlayerCharacter
 // pdb locals: pTarget, tempAutoEvent, pList, ptargref, pCont, pinventory
 void FUN_00952c30_shell::PlayerCharacter_CheckForQuestTargetUpdate(TESObjectREFR* apMovingRef)
 {
-    if (apMovingRef == _g_thePlayer)
+    if (apMovingRef == ::g_thePlayer)
     {
         if (*(void**)((char*)this + 0x6f4))
             ((PlayerOps*)this)->PlayerCharacter_BuildPathToTarget(*(void**)((char*)this + 0x6f4), (char*)this + 0x6f8, 0);
@@ -28913,7 +28914,6 @@ struct ActorData
     ActorData(Actor* actor);
 };
 
-extern PlayerCharacter* _g_thePlayer;
 
 bool __cdecl BuildPathWithDoors(PathingLocation* playerLocation, PathingLocation* targetLocation, PathingPath* object,
                                 ActorData* lockData, int flags);
@@ -28933,10 +28933,10 @@ void FUN_00952d60_stand::PlayerCharacter_BuildPathToTarget(TESObjectREFR* apTarg
 {
     if (apTargetRef != 0 && apOutResultPath != 0)
     {
-        PathingLocation playerLoc(_g_thePlayer);
+        PathingLocation playerLoc(::g_thePlayer);
         PathingLocation targetLoc(apTargetRef);
         PathingPath pathToTarget;
-        ActorData playerLockData(_g_thePlayer);
+        ActorData playerLockData(::g_thePlayer);
 
         apOutResultPath->TeleportPath_Clear();
 
@@ -48577,7 +48577,6 @@ TESObjectREFR* FUN_00967a00_Class::PlayerCharacter_GetBumpedActor()
     return pActor;
 }
 
-extern void* g_thePlayer;
 
 struct PlayerObject
 {
@@ -60342,7 +60341,7 @@ class PlayerCharacterOps : public PlayerCharacter
 // pdb params: aiMoveMode, abValue
 void PlayerCharacterOps::PlayerCharacter_SetMoveMode(int aiMoveMode, bool abValue)
 {
-    static_cast<PlayerMover*>(_g_thePlayer->pActorMover)->UpdatePlayerStatus(aiMoveMode, abValue);
+    static_cast<PlayerMover*>(::g_thePlayer->pActorMover)->UpdatePlayerStatus(aiMoveMode, abValue);
     if (aiMoveMode & 0x400)
     {
         if (GetAnimation(false) != 0)
@@ -65021,8 +65020,8 @@ struct GetUpPackagePlayer : PlayerCharacter
 // pdb: PlayerCharacter::InitiateGetUpPackage | PlayerCharacter.obj | retail, upstream name already matches, high
 void GetUpPackagePlayer::PlayerCharacter_InitiateGetUpPackage()
 {
-    if (!reinterpret_cast<PathingCalls*>(_g_thePlayer)->FUN_008b3bb0())
-        reinterpret_cast<MoverCalls*>(_g_thePlayer->pActorMover)->ActorMover_ClearCurrentData();
+    if (!reinterpret_cast<PathingCalls*>(::g_thePlayer)->FUN_008b3bb0())
+        reinterpret_cast<MoverCalls*>(::g_thePlayer->pActorMover)->ActorMover_ClearCurrentData();
     PlayerCharacter_SetAIControlledFromPos(1);
     EnsurePackage26();
 }

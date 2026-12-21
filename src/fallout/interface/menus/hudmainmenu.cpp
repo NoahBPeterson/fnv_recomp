@@ -1,4 +1,5 @@
 #include "../../../../include/InterfaceManager.h"
+#include "../../../../include/PlayerGlobals.h"
 #include "../../../../include/RendererAspect.h"
 #include "../../../../include/ProcessLists.h"
 // fallout/interface/menus/hudmainmenu.cpp: HUDMainMenu, Interface, TESSound and more (82 functions)
@@ -1046,8 +1047,6 @@ FUN_00775210_cls* FUN_00775210_cls::HUDMainMenu_SubtitleData_SubtitleData()
 
 namespace fnv_00778990 {
 
-extern Actor* g_thePlayer;
-
 extern StartMenu g_011d30c0;
 extern HUDMainMenu* g_pHudMainMenuInstance;
 extern double _gModifierZero;
@@ -1081,8 +1080,6 @@ struct GlobalObject2_0040c150
 };
 extern GlobalObject2_0040c150 g_011d0c60;
 
-extern Actor* g_thePlayer;
-
 extern HUDMainMenu* g_pHudMainMenuInstance;
 struct LevelUpEntry
 {
@@ -1103,13 +1100,13 @@ struct G2
 // pdb locals: icurrLevel, xp
 void HUDMainMenu_ShowExperienceMeter(int aiAwardedXP)
 {
-    int level = g_thePlayer->GetLevel();
+    int level = ::g_thePlayer->GetLevel_0087f9f0();
     if (level < *g_011d0c60.Int() && !*((bool*)g_pHudMainMenuInstance + 0x204))
     {
         LevelUpEntry* entry = new LevelUpEntry;
         entry->iParam = aiAwardedXP;
         entry->iLevel = level;
-        entry->iXP = (int)((ActorValueOwner*)((char*)g_thePlayer + 0xa4))->GetCurrentActorValue((ActorValue::Index)0x18);
+        entry->iXP = (int)static_cast<ActorValueOwner*>(::g_thePlayer)->GetCurrentActorValue((ActorValue::Index)0x18);
         ((G2*)((char*)g_pHudMainMenuInstance + 0x264))->AddHead(entry);
     }
 }
@@ -4990,7 +4987,6 @@ struct HUDTimerStub
 
 int BSstrcmp(const char* a, const char* b);
 extern HUDMainMenu* HUDMainMenu_pme;
-extern PlayerCharacter* _g_thePlayer;
 extern float g_fHUDMessageFadeTime;
 extern const float g_fHUDMessageFadeEnd;
 
@@ -5022,7 +5018,7 @@ void HUDMainMenuMessages::HUDMainMenu_HideMessage()
             {
                 if (((MessageList*)&xMessages)->GetItem()->cSoundPath[0])
                 {
-                    ((HUDPlayerQueries*)_g_thePlayer)->PlayHUDSound(((MessageList*)&xMessages)->GetItem()->cSoundPath, 0, 0x121, 0);
+                    ((HUDPlayerQueries*)::g_thePlayer)->PlayHUDSound(((MessageList*)&xMessages)->GetItem()->cSoundPath, 0, 0x121, 0);
                 }
                 ((Tile*)HUDMainMenu_pme->pTiles[26])
                     ->Set(0xfc4, ((MessageList*)&xMessages)->GetItem()->cMessage, true);
@@ -10456,10 +10452,6 @@ __if_not_exists(g_011d9774)
 {
     extern GlobalObject_004de370 g_011d9774;
 }
-__if_not_exists(_g_thePlayer)
-{
-    extern PlayerCharacter* _g_thePlayer;
-}
 __if_not_exists(HUDMainMenu_pme)
 {
     extern HUDMainMenu* HUDMainMenu_pme;
@@ -10500,7 +10492,7 @@ void HUDInteraction::HUDMainMenu_UpdateSneak()
     bool blocked = false;
     {
         bool active = false;
-        if (_g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(&blocked) || blocked)
+        if (::g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(&blocked) || blocked)
         {
             ((InteractionTile*)HUDMainMenu_pme->pTiles[24])->FUN_00700320(0xff4, 2);
             if (blocked)
@@ -10515,7 +10507,7 @@ void HUDInteraction::HUDMainMenu_UpdateSneak()
                     ->Tile_Set_00a01350(0xfc4, ((SneakStringSetting*)&g_011d4eb8)->FUN_00403df0(), true);
             }
         }
-        else if (((HUDPlayerQueries*)_g_thePlayer)->GetByteAt5F8())
+        else if (((HUDPlayerQueries*)::g_thePlayer)->GetByteAt5F8())
         {
             ((InteractionTile*)HUDMainMenu_pme->pTiles[24])->FUN_00700320(0xff4, 2);
             ((InteractionTile*)HUDMainMenu_pme->pTiles[24])
@@ -10523,12 +10515,12 @@ void HUDInteraction::HUDMainMenu_UpdateSneak()
         }
         else
         {
-            int count = ((SneakProcess*)&DAT_011e0e80)->ProcessLists_GetHighestDetectionLevelForActor(_g_thePlayer, 0);
+            int count = ((SneakProcess*)&DAT_011e0e80)->ProcessLists_GetHighestDetectionLevelForActor(::g_thePlayer, 0);
             ((InteractionTile*)HUDMainMenu_pme->pTiles[24])->FUN_00700320(0xff4, 1);
             active = false;
             if (count > 0)
             {
-                if (!((HUDPlayerQueries*)_g_thePlayer)->GetByteAt5F8())
+                if (!((HUDPlayerQueries*)::g_thePlayer)->GetByteAt5F8())
                     ((InteractionTile*)HUDMainMenu_pme->pTiles[24])
                         ->Tile_Set_00a01350(0xfc4, ((SneakStringSetting*)&g_011d2490)->FUN_00403df0(), true);
             }

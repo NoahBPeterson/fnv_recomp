@@ -362,27 +362,24 @@ struct DestructibleObjectData_local
     DestructionStageData** pStageArray;
 };
 
-bool __fastcall IsFlag2Set(DestructionStageData*);
-
-// Returns true if any stage of the destructible object data has a model texture swap, explosion, debris, or passes IsFlag2Set.
+// The PC's final stage check (0x00475a90) tests bit 1 of the flags byte.
 // @fnv 0x00475a00
 // pdb: BGSDestructibleObjectForm::HasValidStages | BGSDestructibleObjectForm.obj | debug, upstream name already matches, high
 // pdb locals: i, pstage
 bool BGSDestructibleObjectForm::HasValidStages()
 {
-    if (!reinterpret_cast<DestructibleObjectData_local*>(pData))
+    const auto* data = reinterpret_cast<const DestructibleObjectData_local*>(pData);
+    if (!data)
     {
         return false;
     }
-    for (unsigned int i = 0; i < reinterpret_cast<DestructibleObjectData_local*>(pData)->m_ucStageCount; ++i)
+    for (unsigned int i = 0; i < data->m_ucStageCount; ++i)
     {
-        DestructionStageData* pstage = reinterpret_cast<DestructibleObjectData_local*>(pData)->pStageArray[i];
-        if (pstage)
+        const auto* pstage = data->pStageArray[i];
+        if (pstage && (pstage->m_pReplacementModel || pstage->m_pDebrisObject || pstage->m_pDebris ||
+                      (pstage->cFlags & 0x02u)))
         {
-            if (pstage->m_pReplacementModel || pstage->m_pDebrisObject || pstage->m_pDebris || IsFlag2Set(pstage))
-            {
-                return true;
-            }
+            return true;
         }
     }
     return false;
@@ -485,8 +482,7 @@ void FUN_005df560_S::GetRowFloats(unsigned int row, float* pfOut0, float* pfOut1
     *pfOut2 = *(float*)((char*)this + row * 12 + 8);
 }
 
-namespace fnv_004753d0 {
-extern "C" void* __cdecl BGSDestructibleObjectForm_GetDestructionForm(void*);
+BGSDestructibleObjectForm* __cdecl BGSDestructibleObjectForm_GetDestructionForm(void* apForm);
 
 // Looks up the destructible wrapper for apForm via FUN_00475400 and returns its FUN_00475a00 result, or false if no wrapper exists.
 // @fnv 0x004753d0
@@ -494,16 +490,11 @@ extern "C" void* __cdecl BGSDestructibleObjectForm_GetDestructionForm(void*);
 // pdb: BGSDestructibleObjectForm::IsDestructible | BGSDestructibleObjectForm.obj | retail, upstream name already matches, high
 // pdb params: apForm
 // pdb locals: pdestructForm
-bool BGSDestructibleObjectForm_IsDestructible(void* apForm)
+bool __cdecl BGSDestructibleObjectForm_IsDestructible(void* apForm)
 {
-    BGSDestructibleObjectForm* pWrapper = (BGSDestructibleObjectForm*)BGSDestructibleObjectForm_GetDestructionForm(apForm);
-    if (!pWrapper)
-    {
-        return false;
-    }
-    return pWrapper->HasValidStages();
+    auto* pWrapper = BGSDestructibleObjectForm_GetDestructionForm(apForm);
+    return pWrapper && pWrapper->HasValidStages();
 }
-}  // namespace fnv_004753d0
 
 // @fnv 0x00477410
 // src: COMMUNITY 0x00477410
@@ -546,7 +537,6 @@ struct FUN_004759a0_Mid
     FUN_004759a0_Elem** arr;
 };
 
-BGSDestructibleObjectForm* __cdecl BGSDestructibleObjectForm_GetDestructionForm(void*);
 // @fnv 0x004759a0
 // src: XBOX_DEBUG_PDB 0x004759a0
 // pdb: BGSDestructibleObjectForm::GetModelSwap | BGSDestructibleObjectForm.obj | debug, call graph, high
@@ -1710,7 +1700,6 @@ struct MyDestructibleData
     MyDestructionStage** stages;
 };
 
-extern "C" BGSDestructibleObjectForm* __cdecl BGSDestructibleObjectForm_GetDestructionForm(TESBoundObject*);
 float __cdecl FUN_00476b20(float);
 
 // @fnv 0x00477bc0

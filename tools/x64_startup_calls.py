@@ -216,11 +216,6 @@ def port_shared_calls(prefix, body, suffix):
                         'FnvStartup::SetWorldSpace(_DAT_011dea10, FnvStartup::FirstWorldSpace(g_dataHandler));')
 
     prefix = prefix.replace('    unsigned char TES_CellTestRunning();', '')
-    prefix = prefix.replace('    int FUN_008d6f30();', '')
-    # The PC target at 0x008d6f30 folded with LowProcess::GetTarget;
-    # the receiver here is PlayerCharacter, so use TESObjectREFR's field.
-    body = body.replace('((Receiver86*)_DAT_011dea3c)->FUN_008d6f30()',
-                        'reinterpret_cast<const PlayerCharacter*>(_DAT_011dea3c)->pParentCell')
     body = body.replace('((Receiver86*)_DAT_011dea10)->TES_CellTestRunning()',
                         'FnvStartup::CellTestRunning(_DAT_011dea10)')
 

@@ -85,7 +85,7 @@ INITIAL_DATA_TYPE BGSSaveLoadInitialData::LoadInitialDataForForm(BGSLoadFormBuff
             if (kRefData.m_ucFlags & 4)
             {
                 m_pWorldReferenceInfo->SetLocationOnReference(kRefData.Location);
-                m_pWorldReferenceInfo->SetReferencePosition(kRefData.Angle);
+                m_pWorldReferenceInfo->SetAngleOnReference(kRefData.Angle);
                 if (pLocationCell)
                     m_pWorldReferenceInfo->SetParentCell(pLocationCell);
                 else if (pWorld)
@@ -116,13 +116,13 @@ INITIAL_DATA_TYPE BGSSaveLoadInitialData::LoadInitialDataForForm(BGSLoadFormBuff
             {
                 if (!g_BGSSaveLoadGame->BGSSaveLoadGame_GetPlayerLocationInvalid())
                 {
-                    m_pWorldReferenceInfo->SetReferencePosition(kRefData.Angle);
+                    m_pWorldReferenceInfo->SetAngleOnReference(kRefData.Angle);
                     m_pWorldReferenceInfo->SetLocationOnReference(kRefData.Location);
                 }
             }
             else
             {
-                m_pWorldReferenceInfo->SetReferencePosition(kRefData.Angle);
+                m_pWorldReferenceInfo->SetAngleOnReference(kRefData.Angle);
                 m_pWorldReferenceInfo->SetLocationOnReference(kRefData.Location);
             }
             m_pWorldReferenceInfo->PostLoad();

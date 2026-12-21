@@ -1,6 +1,7 @@
 // fallout/ai/mobileobject.cpp: MobileObject, Actor, TESObjectREFR, VTableHelper and more (95 functions)
 
 #include "../../../include/ActorCause.h"
+#include "../../../include/PlayerGlobals.h"
 #include "../../../include/BSSoundHandle.h"
 #include "../../../include/BSStringT.h"
 #include "../../../include/TESResponse.h"
@@ -4787,7 +4788,6 @@ struct SetSayToTopic_helper
 {
     void SetDialogueTopic(TESTopic*);
 };
-extern PlayerCharacter* _g_thePlayer;
 bool __fastcall TESTopicInfo_IsRunImmediately(char const*);
 // @fnv 0x00934250
 // src: XBOX_PDB 0x00934250
@@ -4813,7 +4813,7 @@ void FUN_00934250_shell::MobileObject_StopCurrentDialogue()
         *((unsigned char*)this + 0x84) = 0xff;
         pProcess->StopActorSound(0);
         pProcess->SetCombatAlerted(false);
-        _g_thePlayer->UpdatePlayerState();
+        ::g_thePlayer->UpdatePlayerState();
     }
     *((unsigned char*)this + 0x80) = 1;
     *((unsigned char*)this + 0x7f) = 1;
@@ -12486,12 +12486,12 @@ float ActorObject::MobileObject_DoSpeechLoadLipFiles(const char* apSoundFile, So
                 return 0.0f;
             FUN_00406d30(text, 512, apSoundFile);
             MobileObject_StopCurrentDialogue();
-            unsigned char child = (unsigned char)(int)(this == (void*)_g_thePlayer);
+            unsigned char child = (unsigned char)(int)(this == (void*)::g_thePlayer);
             float active = 0.0f;
             float timeMs;
             playFlag = child ? (unsigned char)1 : ab2D;
-            if (TESObjectREFR_GetDistanceFromReference(_g_thePlayer, 0, 0) < *g_011cd378.Setting_Int() &&
-                (!child || (child && ((PlayerCharacter*)_g_thePlayer)->PlayerCharacter_Is3rdPerson())))
+            if (TESObjectREFR_GetDistanceFromReference(::g_thePlayer, 0, 0) < *g_011cd378.Setting_Int() &&
+                (!child || (child && ((PlayerCharacter*)::g_thePlayer)->PlayerCharacter_Is3rdPerson())))
                 isPlayer = v110(0);
             if (!curItem)
             {

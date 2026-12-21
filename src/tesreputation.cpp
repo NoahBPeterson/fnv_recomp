@@ -4,6 +4,7 @@
 // include/TESFile.h needs the Windows types before layout_support.h stubs them.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../include/PlayerGlobals.h"
 #include "layout_support.h"
 
 #include "../include/BaseFormComponent.h"
@@ -409,7 +410,6 @@ FUN_00617f40::~FUN_00617f40()
 {}
 
 extern Setting DAT_011cbb98, DAT_011cbc34, DAT_011cba94, DAT_011cba00;
-extern PlayerCharacter* _g_thePlayer;
 bool __cdecl IsInDialog();
 bool __cdecl QueueUIMessage(const char*, int, const char*, const char*, float, bool);
 int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
@@ -451,10 +451,10 @@ void TESReputation::RemoveReputationExact(int kind, float amount)
         }
         QueueUIMessage(message3, 0, DAT_011cba00.FUN_00403df0(), 0, 2.0f, false);
     }
-    if (changed && !_g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(0) && !IsInDialog())
+    if (changed && !::g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(0) && !IsInDialog())
         DisplayReputationTitleChange();
     else if (changed)
-        static_cast<PlayerReputationQueue*>(_g_thePlayer)->SetValue(this);
+        static_cast<PlayerReputationQueue*>(::g_thePlayer)->SetValue(this);
     MarkAsModified(2);
 }
 
@@ -523,7 +523,6 @@ namespace fnv_00615fa0 {
 extern Setting g_011cbc88, originalRuntimeFloatSetting52, originalRuntimeFloatSetting53,
     originalRuntimeFloatSetting54, originalRuntimeFloatSetting55;
 extern Setting g_011cbb98, g_011cbc34, g_011cba94, g_011cbad0;
-extern PlayerCharacter* _g_thePlayer;
 bool IsInDialog();
 bool QueueUIMessage(const char*, int, const char*, const char*, float, bool);
 int _sprintf_s(char*, unsigned int, const char*, ...);
@@ -572,10 +571,10 @@ void TESReputation::RemoveReputation(int kind, int amount)
         }
         fnv_00615fa0::QueueUIMessage(message3, 0, fnv_00615fa0::g_011cbad0.String(), 0, 2.0f, false);
     }
-    if (changed && !fnv_00615fa0::_g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(0) && !fnv_00615fa0::IsInDialog())
+    if (changed && !::g_thePlayer->PlayerCharacter_IsPlayerCharacterInCombat(0) && !fnv_00615fa0::IsInDialog())
         DisplayReputationTitleChange();
     else if (changed)
-        static_cast<PlayerReputationQueue*>(fnv_00615fa0::_g_thePlayer)->SetValue(this);
+        static_cast<PlayerReputationQueue*>(::g_thePlayer)->SetValue(this);
     MarkAsModified(2);
 }
 

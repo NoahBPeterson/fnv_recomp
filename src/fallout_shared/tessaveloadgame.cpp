@@ -1,4 +1,5 @@
 #include <string.h>
+#include "../../include/PlayerGlobals.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/BSStringT.h"
 // fallout_shared/tessaveloadgame.cpp: TESSaveLoadGame, NiTMapBase, Holder, ChangesMap and more (142 functions)
@@ -1309,7 +1310,6 @@ void FUN_00858570_class::TESSaveLoadGame_SaveFinalData(int apFile)
 }
 }  // namespace fnv_00858570
 
-extern PlayerCharacter* _g_thePlayer;
 int __cdecl Interface_GetTopMenuID();
 int __cdecl Interface_GetMenuModeType();
 struct FUN_008616f0_shell
@@ -1322,9 +1322,9 @@ struct FUN_008616f0_shell
 // pdb locals: emenuEnum
 bool __thiscall FUN_008616f0_shell::TESSaveLoadGame_GetSavingAllowed()
 {
-    if (_g_thePlayer->GameSettingCollection_File() == 2 || _g_thePlayer->GameSettingCollection_File() == 1)
+    if (::g_thePlayer->GameSettingCollection_File() == 2 || ::g_thePlayer->GameSettingCollection_File() == 1)
         return false;
-    if (_g_thePlayer->GetUnderAIControl())
+    if (::g_thePlayer->GetUnderAIControl())
         return false;
     if (PlayerCharacter::UpdatePlayerStatus())
         return true;

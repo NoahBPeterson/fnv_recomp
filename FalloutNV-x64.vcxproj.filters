@@ -16628,6 +16628,9 @@
     <ClInclude Include="include\PlacedObjectInfo.h">
       <Filter>include</Filter>
     </ClInclude>
+    <ClInclude Include="include\PlayerGlobals.h">
+      <Filter>include</Filter>
+    </ClInclude>
     <ClInclude Include="include\PlayerCharacter.h">
       <Filter>include</Filter>
     </ClInclude>

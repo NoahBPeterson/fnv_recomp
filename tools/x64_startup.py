@@ -93,7 +93,7 @@ def port_main(source):
                             '    static Receiver86* CreateMain(HWND, HINSTANCE);')
     prefix = prefix.replace('    void SetComponents(float, float, float);',
                             '    void SetComponents(float a, float b, float c) { x = a; y = b; z = c; }')
-    for name in ('011dea3c', '01202d98', '011dea10'):
+    for name in ('01202d98', '011dea10'):
         prefix = prefix.replace(f'extern unsigned int _DAT_{name};', f'extern Receiver86* _DAT_{name};')
     prefix = prefix.replace('extern unsigned int _DAT_011d8804;', '')
     prefix = prefix.replace('    Receiver86* FUN_007005d0();', '').replace('    void* FUN_0086bf10(unsigned int);', '')
@@ -194,8 +194,6 @@ def port_main(source):
     # to the original 0x00483710 empty hook, not a virtual ClearData call.
     prefix = prefix.replace('    void FUN_00483710();\n', '')
     prefix = prefix.replace('int __cdecl FUN_00483710(...);\n', '')
-    body = body.replace('((Receiver86*)_DAT_011dea3c)->FUN_00483710();',
-                        '// The original post-refresh hook has an empty PC body.')
     body = body.replace('BGSSaveLoadManager::GetSaveDirectory(path2);',
                         'if (!FnvStartup::InitializeProfilePaths(path2))\n'
                         '            {\n'

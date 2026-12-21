@@ -208,7 +208,8 @@ public:
     void RestoreAnimation(BGSLoadFormBuffer*);
     bool GetReferencePersistence();
     const LLD_Point3& GetAngle() const;
-    void SetReferencePosition(NiPoint3);
+    void SetAngleOnReference(NiPoint3);
+    void SetAngleFromPoint(const NiPoint3&);
     void FUN_0046a010(int);
     void PostLoad();
     void Actor_SetEditorLocationForm(TESForm*);

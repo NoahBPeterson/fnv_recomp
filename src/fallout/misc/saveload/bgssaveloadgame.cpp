@@ -9,6 +9,8 @@
 #include "layout_support.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiAVObject.h"
+#include "../../../../include/NiNode.h"
+#include "../../../../include/NiUpdateData.h"
 #include "../../../../include/TESWorldSpace.h"
 #include "../../../../include/Actor.h"
 // TESWorldSpace supplies these shared classes; suppress the legacy header copies.
@@ -1384,246 +1386,77 @@ void BGSSaveLoadGame::QueueInitPackageLocations(Actor* apActor)
 }
 
 extern BGSSaveLoadGame* g_BGSSaveLoadGame;
-struct UpdateInfo
+// Only the borrowed scene node is needed here; its owner retains the reference.
+struct PositionLoadedData
 {
-    float time;
-    bool updateControllers;
-    bool multithread;
-    bool unk06;
-    bool unk07;
-    bool unk08;
-    UpdateInfo(float, bool, bool);
+    TESObjectREFR* waterReference;
+    unsigned int unk04;
+    float waterHeight;
+    float unk0c;
+    unsigned int unk10;
+    NiPointer<NiAVObject> node;
 };
-struct Scene
-{
-    void SetPosition(const NiPoint3*);
-    void Update(UpdateInfo&);
-};
-struct ScenePointer
-{
-    Scene* Get();
-};
-struct LoadedData
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    ScenePointer node;
-};
-struct World
-{
-    void Remove(void*);
-    void Insert(void*);
-};
-struct Reference
-{
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual void Slot6();
-    virtual void Slot7();
-    virtual void Slot8();
-    virtual void Slot9();
-    virtual void Slot10();
-    virtual void Slot11();
-    virtual void Slot12();
-    virtual void Slot13();
-    virtual void Slot14();
-    virtual void Slot15();
-    virtual void Slot16();
-    virtual void Slot17();
-    virtual void Mark(int);
-    virtual void Slot19();
-    virtual void Slot20();
-    virtual void Slot21();
-    virtual void Slot22();
-    virtual void Slot23();
-    virtual void Slot24();
-    virtual void Slot25();
-    virtual void Slot26();
-    virtual void Slot27();
-    virtual void Slot28();
-    virtual void Slot29();
-    virtual void Slot30();
-    virtual void Slot31();
-    virtual void Slot32();
-    virtual void Slot33();
-    virtual void Slot34();
-    virtual void Slot35();
-    virtual void Slot36();
-    virtual void Slot37();
-    virtual void Slot38();
-    virtual void Slot39();
-    virtual void Slot40();
-    virtual void Slot41();
-    virtual void Slot42();
-    virtual void Slot43();
-    virtual void Slot44();
-    virtual void Slot45();
-    virtual void Slot46();
-    virtual void Slot47();
-    virtual void Slot48();
-    virtual void Slot49();
-    virtual void Slot50();
-    virtual void Slot51();
-    virtual void Slot52();
-    virtual void Slot53();
-    virtual void Slot54();
-    virtual void Slot55();
-    virtual void Slot56();
-    virtual void Slot57();
-    virtual void Slot58();
-    virtual void Slot59();
-    virtual void Slot60();
-    virtual void Slot61();
-    virtual void Slot62();
-    virtual void Slot63();
-    virtual void Slot64();
-    virtual void Slot65();
-    virtual void Slot66();
-    virtual void Slot67();
-    virtual void Slot68();
-    virtual void Slot69();
-    virtual void Slot70();
-    virtual void Slot71();
-    virtual void Slot72();
-    virtual void Slot73();
-    virtual void Slot74();
-    virtual void Slot75();
-    virtual void Slot76();
-    virtual void Slot77();
-    virtual void GetFallback(NiPoint3*, NiPoint3*, int*, int);
-    virtual void Slot79();
-    virtual void Slot80();
-    virtual void Slot81();
-    virtual void Slot82();
-    virtual void Slot83();
-    virtual void Slot84();
-    virtual void Slot85();
-    virtual void Slot86();
-    virtual void Slot87();
-    virtual void Slot88();
-    virtual void Slot89();
-    virtual void Slot90();
-    virtual void Slot91();
-    virtual void Slot92();
-    virtual void Slot93();
-    virtual void Slot94();
-    virtual void Slot95();
-    virtual void Slot96();
-    virtual void Slot97();
-    virtual void Slot98();
-    virtual void Slot99();
-    virtual void Slot100();
-    virtual void Slot101();
-    virtual void Slot102();
-    virtual void Slot103();
-    virtual void Slot104();
-    virtual void Slot105();
-    virtual void Slot106();
-    virtual void Slot107();
-    virtual void Slot108();
-    virtual void Slot109();
-    virtual void Slot110();
-    virtual void Slot111();
-    virtual void Slot112();
-    virtual void Slot113();
-    virtual void Slot114();
-    virtual void Slot115();
-    virtual Scene* GetScene();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    NiPoint3 position;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    LoadedData* loaded;
-    bool IsExterior();
-    void TESObjectREFR_SetLocationOnReference(NiPoint3* input);
-};
-bool IsPersistent(void*);
-World* __fastcall FindWorld(Reference*);
-void UpdateScene(Scene*, bool);
-// Validates the input position against world bounds, falls back to GetFallback when invalid, removes/reinserts the reference in its world, and updates the scene.
+static_assert(sizeof(void*) != 4 || offsetof(PositionLoadedData, node) == 0x14, "loaded reference scene node");
+bool __cdecl TESWorldSpace_IsFixedRef(void*);
+void __cdecl bhkNiCollisionObject_ResetSim(NiAVObject*, bool);
+
 // @fnv 0x00575830
-// src: XBOX_PDB 0x00575830
-void Reference::TESObjectREFR_SetLocationOnReference(NiPoint3* apPosition)
+void TESObjectREFR::SetLocationOnReference(const NiPoint3& position)
 {
     bool changedVal = false;
     NiPoint3 fallbackX = NiPoint3::ZERO;
     NiPoint3 anglesB = NiPoint3::ZERO;
     if (g_BGSSaveLoadGame && g_BGSSaveLoadGame->BGSSaveLoadGame_GetSaveGameLoading())
     {
-        bool unusedFlag7 = false;
-        if (apPosition->x == 3.4028234663852886e38 || apPosition->x == -3.4028234663852886e38 ||
-            apPosition->y == 3.4028234663852886e38 || apPosition->y == -3.4028234663852886e38 ||
-            apPosition->z == 3.4028234663852886e38 || apPosition->z == -3.4028234663852886e38 ||
-            !(apPosition->x < 4096000.0 && apPosition->x > -4096000.0 && apPosition->y < 4096000.0 &&
-              apPosition->y > -4096000.0))
+        if (position.x == 3.4028234663852886e38 || position.x == -3.4028234663852886e38 ||
+            position.y == 3.4028234663852886e38 || position.y == -3.4028234663852886e38 ||
+            position.z == 3.4028234663852886e38 || position.z == -3.4028234663852886e38 ||
+            !(position.x < 4096000.0 && position.x > -4096000.0 && position.y < 4096000.0 &&
+              position.y > -4096000.0))
         {
-            int cell8 = 0;
-            GetFallback(&fallbackX, &anglesB, &cell8, 0);
+            TESForm* cell8 = nullptr;
+            GetStartingPosition(&fallbackX, &anglesB, &cell8, 0);
             fallbackX.z += 10.0;
             changedVal = true;
         }
     }
     else
     {
-        if (apPosition->x > 4096000.0 || apPosition->x < -4096000.0 || apPosition->y > 4096000.0 ||
-            apPosition->y < -4096000.0)
+        if (position.x > 4096000.0 || position.x < -4096000.0 || position.y > 4096000.0 ||
+            position.y < -4096000.0)
         {
             NiPoint3 angles = NiPoint3::ZERO;
-            int parent3 = 0;
-            GetFallback(&fallbackX, &angles, &parent3, 0);
+            TESForm* parent3 = nullptr;
+            GetStartingPosition(&fallbackX, &angles, &parent3, 0);
             fallbackX.z += 10.0;
             changedVal = true;
         }
     }
-    World* world7 = 0;
-    if (IsExterior() && IsPersistent(this))
+    TESWorldSpace* world = nullptr;
+    if (TESObjectREFR_GetRefPersists_005653d0() && TESWorldSpace_IsFixedRef(this))
     {
-        world7 = FindWorld(this);
-        if (world7)
-            world7->Remove(this);
+        world = TESObjectREFR_GetWorldSpace();
+        if (world)
+            world->RemoveFromPersistentRefData(this);
     }
     if (!changedVal)
-        position = *apPosition;
+        data.Location = position;
     else
     {
-        position = fallbackX;
-        if (GetScene())
+        data.Location = fallbackX;
+        if (GetNiNode())
         {
-            GetScene()->SetPosition(&fallbackX);
-            UpdateScene(loaded->node.Get(), true);
-            reinterpret_cast<NiAVObject*>(loaded->node.Get())->UpdateProperties();
-            UpdateInfo info(0.0f, false, false);
-            loaded->node.Get()->Update(info);
+            GetNiNode()->NiAVObject_SetTranslate(fallbackX);
+            // Reload after each call, just as the original does.
+            bhkNiCollisionObject_ResetSim(reinterpret_cast<PositionLoadedData*>(pLoadedData)->node.m_pObject, true);
+            reinterpret_cast<PositionLoadedData*>(pLoadedData)->node.m_pObject->UpdateProperties();
+            NiUpdateData info(0.0f, false, false);
+            reinterpret_cast<PositionLoadedData*>(pLoadedData)->node.m_pObject->Update(info);
         }
     }
-    if (world7)
-        world7->Insert(this);
-    Mark(2);
+    if (world)
+        world->AddToPersistentRefData(this);
+    MarkAsModified(2);
 }
 
 void* __cdecl memset(void*, int, unsigned int);

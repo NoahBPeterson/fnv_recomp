@@ -1,4 +1,5 @@
 #include "../../include/SettingT.h"
+#include "../../include/PlayerGlobals.h"
 // fallout_shared/bgsdehydration.cpp: BGSDehydrationStage, BGSHungerStage, WaitableObject, TESForm and more (45 functions)
 
 // Use shared form bases instead of the generated unit-local declarations.
@@ -1110,7 +1111,6 @@ struct RefrAccess : public TESObjectREFR
     void Disable();
 };
 
-extern PlayerCharacter* _g_thePlayer;
 
 class GameSettingCollection;
 using ::SettingT;
@@ -1135,10 +1135,10 @@ bool TESActivatableItem::BGSNote_Activate(RefrAccess* apItemActivated, TESObject
     Actor* pActor = dynamic_cast<Actor*>(apActionRef);
     bool bResult = false;
     bool bStolen = false;
-    if (apActionRef == _g_thePlayer)
+    if (apActionRef == ::g_thePlayer)
     {
         TESForm* pOwner = apItemActivated->GetOwner();
-        if (pOwner && !apItemActivated->CanBeUsed(_g_thePlayer, true))
+        if (pOwner && !apItemActivated->CanBeUsed(::g_thePlayer, true))
         {
             if (((FormTypeAccess*)pOwner)->GetFormTypeID() == 8)
             {
@@ -1158,8 +1158,8 @@ bool TESActivatableItem::BGSNote_Activate(RefrAccess* apItemActivated, TESObject
             }
         }
         if (bStolen)
-            _g_thePlayer->ModifyKarmaForTheft((int)*originalRuntimeFloatSetting282.Float());
-        _g_thePlayer->ModifyKarmaForStolenItem(this, 1);
+            ::g_thePlayer->ModifyKarmaForTheft((int)*originalRuntimeFloatSetting282.Float());
+        ::g_thePlayer->ModifyKarmaForStolenItem(this, 1);
         apItemActivated->Disable();
         return true;
     }
@@ -1641,7 +1641,7 @@ struct DialogueStarter
 // pdb locals: pactionact, pactor, pextratalk, pdia
 bool DialogueStarter::BGSTalkingActivator_Activate(RefLike* apItemActivated, RefLike* apActionRef, int abIDFlag, int apObjectToGet, int aiCount)
 {
-    if ((void*)apActionRef == (void*)_g_thePlayer)
+    if ((void*)apActionRef == (void*)::g_thePlayer)
     {
         ExtraHolder* kPHolder = apItemActivated->GetExtraList()->ExtraDataList_GetTalkingActorExtra();
         if (kPHolder && kPHolder->unk0C)
@@ -1673,7 +1673,7 @@ bool DialogueStarter::BGSTalkingActivator_Activate(RefLike* apItemActivated, Ref
     }
     if (pSpeakerActor)
     {
-        if ((void*)apActionRef == (void*)_g_thePlayer)
+        if ((void*)apActionRef == (void*)::g_thePlayer)
         {
             DAT_011f2250.Reset(0, 0);
             Interface_QueueMenuCreate(4, (int)pSpeakerActor, 0, unk90, 1, 0);
@@ -2202,23 +2202,23 @@ bool ActionHandler::TESFurniture_Activate(ActionReference* apItemActivated, Acti
             bool handled = false;
             if (apItemActivated->GetOwner() && !apItemActivated->CanBeUsed((Actor*)actor, true))
             {
-                if (actor == (ActionActor*)_g_thePlayer)
+                if (actor == (ActionActor*)::g_thePlayer)
                 {
                     QueueUIMessage(g_011d2898.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
                     return false;
                 }
             }
-            else if (actor == (ActionActor*)_g_thePlayer &&
-                     ((ActionActor*)_g_thePlayer)->FUN_008d6f30()->TESObjectCELL_GetCantWaitHere())
+            else if (actor == (ActionActor*)::g_thePlayer &&
+                     ((ActionActor*)::g_thePlayer)->FUN_008d6f30()->TESObjectCELL_GetCantWaitHere())
             {
                 QueueUIMessage(g_011d20ac.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
                 return false;
             }
-            else if (((ActionActor*)_g_thePlayer)->IsActionBlocked())
+            else if (((ActionActor*)::g_thePlayer)->IsActionBlocked())
             {
                 QueueUIMessage(g_011d421c.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
             }
-            else if (DAT_011e0e80.ProcessLists_AreHostilActorsNear(((ActionActor*)_g_thePlayer)->TESObjectREFR_GetInterior()))
+            else if (DAT_011e0e80.ProcessLists_AreHostilActorsNear(((ActionActor*)::g_thePlayer)->TESObjectREFR_GetInterior()))
             {
                 QueueUIMessage(g_011d384c.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
             }
@@ -2226,7 +2226,7 @@ bool ActionHandler::TESFurniture_Activate(ActionReference* apItemActivated, Acti
             {
                 QueueUIMessage(g_011d252c.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
             }
-            else if (((ActionActor*)_g_thePlayer)->state.MagicTarget_HasDamageHealthEffect())
+            else if (((ActionActor*)::g_thePlayer)->state.MagicTarget_HasDamageHealthEffect())
             {
                 QueueUIMessage(g_011d1e0c.FUN_00403df0(), 0, g_011cba18_arg1, 0, 2.0f, false);
             }

@@ -5101,6 +5101,7 @@
     <ClInclude Include="include\PlaceableWaterData.h" />
     <ClInclude Include="include\PlacedObjectInfo.h" />
     <ClInclude Include="include\PlayerCharacter.h" />
+    <ClInclude Include="include\PlayerGlobals.h" />
     <ClInclude Include="include\PlayerMover.h" />
     <ClInclude Include="include\PlayerNameEntryMenu.h" />
     <ClInclude Include="include\PointStorage.h" />

@@ -1,4 +1,5 @@
 #include "../../include/ProcessLists.h"
+#include "../../include/PlayerGlobals.h"
 // Load the common templates before the Windows declarations from TESFile.
 #include "../../include/MagicTarget.h"
 #include "../../include/TESFullName.h"
@@ -6772,7 +6773,6 @@ namespace fnv_005a02f0 {
 
 
 void __cdecl _DebugLog(const char* fmt, ...);
-extern PlayerCharacter* _g_thePlayer;
 extern int DAT_0118c608[7];
 __declspec(thread) unsigned char pDebugLog;
 
@@ -6786,12 +6786,12 @@ bool __cdecl Script_GetPlayerControlsDisabledConditionFunction(TESObjectREFR* ap
 {
     afReturnValue = 0.0;
     unsigned int ibit = (unsigned int)apParam1;
-    if (((ConditionPlayerCharacter*)_g_thePlayer)->TestConditionFlags(ibit))
+    if (((ConditionPlayerCharacter*)::g_thePlayer)->TestConditionFlags(ibit))
         afReturnValue = 1.0;
     if (pDebugLog)
     {
         _DebugLog("GetPlayerControlsDisabled: %0.2f", afReturnValue);
-        signed char cDisabledFlags = ((ConditionPlayerCharacter*)_g_thePlayer)->GetConditionFlags();
+        signed char cDisabledFlags = ((ConditionPlayerCharacter*)::g_thePlayer)->GetConditionFlags();
         for (int iIndex = 0; iIndex < 7; ++iIndex)
         {
             if (cDisabledFlags & 1)
@@ -8733,7 +8733,6 @@ bool __cdecl Script_GetLockLevelConditionFunction(TESObjectREFR* reference, void
 }
 }  // namespace fnv_0059d100
 
-extern PlayerCharacter* _g_thePlayer;
 bool __cdecl Script_SameSexConditionFunction(TESObjectREFR*, void*, void*, double&);
 
 // @fnv 0x0059d3e0
@@ -8742,7 +8741,7 @@ bool __cdecl Script_SameSexConditionFunction(TESObjectREFR*, void*, void*, doubl
 // pdb params: apRefObject, apParam1, apParam2, afReturnValue
 bool __cdecl Cmd_SameSexAsPC_Eval(TESObjectREFR* reference, void* arg1, void* arg2, double& result)
 {
-    return Script_SameSexConditionFunction(reference, _g_thePlayer, 0, result);
+    return Script_SameSexConditionFunction(reference, ::g_thePlayer, 0, result);
 }
 
 class TESRace;
@@ -17501,7 +17500,6 @@ bool Script_IsWaterObjectConditionFunction(void* reference, void* apParam1, void
 namespace fnv_005a4aa0 {
 extern unsigned int DAT_0126fd98;
 extern void __cdecl DebugLog(char const* fmt, ...);
-extern PlayerCharacter* _g_thePlayer;
 
 __declspec(thread) unsigned char tlsCrimeFlags[0x269];
 
@@ -17675,7 +17673,7 @@ bool __cdecl Script_GetMinorCrimeCountConditionFunction(int apRefObject, unsigne
     {
         FUN_005a4b40Class* object = (FUN_005a4b40Class*)apRefObject;
 
-        if (object == (FUN_005a4b40Class*)_g_thePlayer)
+        if (object == (FUN_005a4b40Class*)::g_thePlayer)
         {
             int value = (int)object->Actor_GetMinorCrimesNumber();
             afReturnValue = (double)value;

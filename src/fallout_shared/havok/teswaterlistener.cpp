@@ -1,4 +1,5 @@
 #include "../../../include/SettingT.h"
+#include "../../../include/PlayerGlobals.h"
 #include "../../../include/EffectItem.h"
 #include "../../../include/NiTMap.h"
 #include "../../../include/SETTING_VALUE.h"
@@ -960,7 +961,6 @@ extern SettingT<GameSettingCollection> originalRuntimeFloatSetting988;
 extern GlobalObject_0040e0b0 g_011d1458;
 extern GlobalObject_0040c150 g_011d12c0;
 
-extern PlayerCharacter* _g_thePlayer;
 
 float __cdecl RandomFloatTwoPi();
 // These external entries take trivial by-value data. Keep their ABI argument
@@ -1024,12 +1024,12 @@ void __cdecl TESWaterListener_PlaySplashEffects(float afSplashingBodySize, NiPoi
     {
         kSound.SetPosition(aSplashLocation.x, aSplashLocation.y, aSplashLocation.z);
         kSound.Play(false);
-        if (fMult > 0.0 && _g_thePlayer->GetParentCell() && _g_thePlayer->GetParentCell()->Actor_GetRadiationLevel() &&
-            !_g_thePlayer->GetParentCell()->Actor_GetRadiationLevel()->IsDangerous())
+        if (fMult > 0.0 && ::g_thePlayer->GetParentCell() && ::g_thePlayer->GetParentCell()->Actor_GetRadiationLevel() &&
+            !::g_thePlayer->GetParentCell()->Actor_GetRadiationLevel()->IsDangerous())
         {
             NiMatrix3 kMat;
             kMat.MakeZRotation(RandomFloatTwoPi());
-            BSTempEffectParticle_Spawn_00689210(_g_thePlayer->GetParentCell(), 1.0f, g_011d12c0.String(),
+            BSTempEffectParticle_Spawn_00689210(::g_thePlayer->GetParentCell(), 1.0f, g_011d12c0.String(),
                          reinterpret_cast<const TrivialValueArgument<NiMatrix3>&>(kMat),
                          reinterpret_cast<const TrivialValueArgument<NiPoint3>&>(aSplashLocation), fMult, 1, 0);
         }
@@ -1251,14 +1251,14 @@ bool WaterManager::TESWaterListener_contactPointRemovedCallback(EventWater* CPoi
     Group* p = groups ? groups->Find(CPoint->water) : 0;
     Group* q = p;
     void* cf = q ? q->data : 0;
-    if (!s && _g_thePlayer->GetParentCell())
+    if (!s && ::g_thePlayer->GetParentCell())
     {
-        if (CPoint->reference == ((PlayerHandle*)_g_thePlayer->QCameraRigidBody())->Get())
+        if (CPoint->reference == ((PlayerHandle*)::g_thePlayer->QCameraRigidBody())->Get())
         {
             ResetWater(0);
-            TESWaterSystem_SetCameraRelevantWaterHeight(((CellWaterAccess*)_g_thePlayer->GetParentCell())->Height());
+            TESWaterSystem_SetCameraRelevantWaterHeight(((CellWaterAccess*)::g_thePlayer->GetParentCell())->Height());
             TESWaterSystem_SetCameraInPlaceableWater(0);
-            WaterZone* entry = _g_thePlayer->TESObjectREFR::GetExtraData()->GetFirstWaterZone();
+            WaterZone* entry = ::g_thePlayer->TESObjectREFR::GetExtraData()->GetFirstWaterZone();
             if (entry)
             {
                 TESBoundObject* ref = entry->reference->GetObjectReference();
@@ -1266,7 +1266,7 @@ bool WaterManager::TESWaterListener_contactPointRemovedCallback(EventWater* CPoi
             }
             else
             {
-                TESWaterSystem_SetCurrentWaterType((int)_g_thePlayer->GetParentCell()->Actor_GetRadiationLevel());
+                TESWaterSystem_SetCurrentWaterType((int)::g_thePlayer->GetParentCell()->Actor_GetRadiationLevel());
             }
             return true;
         }
@@ -1413,7 +1413,7 @@ bool WaterOwner::TESWaterListener_contactPointAddedCallback(WaterRequest* CPoint
     TESObjectREFR* d = TESHavokUtilities_FindCollidableRef(CPoint->destination);
     if (!d)
     {
-        if (CPoint->destination == ((PlayerWaterReference*)_g_thePlayer->QCameraRigidBody())->GetSourceFilesFromObject())
+        if (CPoint->destination == ((PlayerWaterReference*)::g_thePlayer->QCameraRigidBody())->GetSourceFilesFromObject())
         {
             TESObjectREFR* f = TESHavokUtilities_FindCollidableRef(CPoint->source);
             if (!f)
@@ -1435,7 +1435,7 @@ bool WaterOwner::TESWaterListener_contactPointAddedCallback(WaterRequest* CPoint
     BGSPlaceableWater* c = dynamic_cast<BGSPlaceableWater*>(b->GetBase());
     if (!*g_011cc5a8.Bool() && c->IsRestricted())
         return false;
-    if (d == (TESObjectREFR*)_g_thePlayer)
+    if (d == (TESObjectREFR*)::g_thePlayer)
         TESWaterSystem_SetCurrentWaterType((int)static_cast<const TESObject*>(c)->GetAssociatedWaterForm());
     void* a = updates.BGSZoneTargetListener_AddZoneTargetPair(CPoint, b, d, 0, 0);
     d->SetInZone(static_cast<WaterZone*>(a), true);
@@ -1487,11 +1487,11 @@ void WaterZoneRemoval::TESWaterListener_RemoveReferenceFromZone(ParamStruct* apQ
     bool b9;
     void* var_8 = apQR->unk0c ? apQR->unk0c->Conditions.listConditions.m_item : 0;
 
-    if (apQR->unk00 == (TESObjectREFR*)_g_thePlayer && b8)
+    if (apQR->unk00 == (TESObjectREFR*)::g_thePlayer && b8)
     {
-        if (_g_thePlayer->GetParentCell())
+        if (::g_thePlayer->GetParentCell())
         {
-            TESWaterSystem_SetCurrentWaterType((int)_g_thePlayer->GetParentCell()->Actor_GetRadiationLevel());
+            TESWaterSystem_SetCurrentWaterType((int)::g_thePlayer->GetParentCell()->Actor_GetRadiationLevel());
         }
     }
 

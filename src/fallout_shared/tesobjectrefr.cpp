@@ -1131,7 +1131,7 @@ typedef char _sizecheck_TESActorBaseData[sizeof(TESActorBaseData) == 52 ? 1 : -1
 // pdb: TESActorBaseData::GetRunsInLow | TESObjectREFR.obj | debug, upstream name already matches, high
 bool __fastcall TESActorBaseData_GetRunsInLow(TESActorBaseData* pThis)
 {
-    return !pThis->GetFlagBit(0x200);
+    return !pThis->GetFlag(0x200u);
 }
 
 using ::hkBool;
@@ -7633,162 +7633,21 @@ void __fastcall TESObjectREFR_KillLight(XActor* self, BoolArg abUseAltExtra)
 }  // namespace fnv_00572a50
 
 bool __cdecl BGSDestructibleObjectForm_IsDestructible(void*);
-struct ABD575
-{
-    bool TESActorBaseData_GetRunsInLow();
-};
-struct DestrH
-{
-    void SetDestructible(bool);
-};
-struct Fn575690
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual bool v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void v71();
-    virtual void v72();
-    virtual void v73();
-    virtual void v74();
-    virtual void v75();
-    virtual void v76();
-    virtual void v77();
-    virtual void v78();
-    virtual void v79();
-    virtual void v80();
-    virtual void v81();
-    virtual void v82();
-    virtual void v83();
-    virtual void v84();
-    virtual void v85();
-    virtual void v86();
-    virtual void v87();
-    virtual void v88();
-    virtual void v89();
-    virtual void v90();
-    virtual void v91();
-    virtual void v92();
-    virtual void v93();
-    virtual void v94();
-    virtual void v95();
-    virtual void v96();
-    virtual void v97();
-    virtual void v98();
-    virtual void v99();
-    virtual void v100();
-    virtual void v101();
-    virtual void v102();
-    virtual void v103();
-    virtual void v104();
-    virtual void v105();
-    virtual void v106();
-    virtual void v107();
-    virtual void v108();
-    virtual void v109();
-    virtual void v110();
-    virtual void v111();
-    virtual void v112();
-    virtual void v113();
-    virtual void v114();
-    virtual void v115();
-    virtual void v116();
-    virtual void v117();
-    virtual void v118();
-    virtual void v119();
-    virtual void v120();
-    virtual void v121();
-    virtual void v122();
-    virtual void v123();
-    virtual void v124();
-    virtual void v125();
-    virtual void v126(bool);
-    char _p[0x1c];
-    void* obj;
-    void TESObjectREFR_SetObjectReference(void* apObject);
-};
-// Stores apObject in obj, sets destructible from FUN_004753d0(obj), and if v63() is true calls v126 with FUN_0055e200() on the object at offset 0x30.
+
 // @fnv 0x00575690
 // src: XBOX_PDB 0x00575690
 // pdb: TESObjectREFR::SetObjectReference | TESObjectREFR.obj | retail, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: pbase
-void Fn575690::TESObjectREFR_SetObjectReference(void* apObject)
+void TESObjectREFR::TESObjectREFR_SetObjectReference(TESBoundObject* apObject)
 {
-    ABD575* pbase;
-    obj = apObject;
-    ((DestrH*)this)->SetDestructible(BGSDestructibleObjectForm_IsDestructible(obj));
-    if (v63())
+    data.m_pPlacedObject = apObject;
+    SetDestructible(BGSDestructibleObjectForm_IsDestructible(data.m_pPlacedObject));
+    if (IsMobileObject())
     {
-        pbase = (ABD575*)apObject;
-        v126(((ABD575*)((char*)pbase + 0x30))->TESActorBaseData_GetRunsInLow());
+        // The PC passes the TESActorBaseData subobject (+0x30) and zero-extends the flag for slot 126.
+        auto* actorBase = static_cast<TESActorBase*>(apObject);
+        Unk_7E(TESActorBaseData_GetRunsInLow(actorBase) ? 1u : 0u);
     }
 }
 
@@ -8111,101 +7970,15 @@ FUN_005726c0::FUN_005726c0() : m_pMenuLight(0)
 {}
 
 struct NiStream;
-namespace fnv_00575700 {
-struct blob12
-{
-    char b[12];
-};
-using ::NiPoint3;
-typedef char _sizecheck_NiPoint3[sizeof(NiPoint3) == 12 ? 1 : -1];
-struct FUN_00575700_shell : public TESObjectREFR
-{
-    void TESObjectREFR_SetAngleOnReference(struct blob12);
-};
-
-float __cdecl WrapAngle(float);
-struct RefrV
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18(int);
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual bool v64();
-    void TESObjectREFR_SetAngleOnReference(NiPoint3 aPoint);
-};
-// Stores aPoint at offset 0x24, wraps the angle at 0x2c if v64() is true, then calls v18(2).
 // @fnv 0x00575700
-// src: XBOX_PDB 0x00575700
-// pdb: TESObjectREFR::SetAngleOnReference | TESObjectREFR.obj | retail, upstream name already matches, high
-// pdb params: aPoint
-void RefrV::TESObjectREFR_SetAngleOnReference(NiPoint3 aPoint)
+// pdb: TESObjectREFR::SetAngleOnReference | TESObjectREFR.obj
+void TESObjectREFR::SetAngleOnReference(NiPoint3 aPoint)
 {
-    *reinterpret_cast<NiPoint3*>((char*)this + 0x24) = reinterpret_cast<const NiPoint3&>(aPoint);
-    if (v64())
-        *(float*)((char*)this + 0x2c) = WrapAngle(*(float*)((char*)this + 0x2c));
-    v18(2);
+    data.Angle = aPoint;
+    if (IsActor())
+        data.Angle.z = WrapAngle(data.Angle.z);
+    MarkAsModified(2);
 }
-}  // namespace fnv_00575700
 
 struct Stand62a
 {

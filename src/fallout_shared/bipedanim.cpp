@@ -1,6 +1,7 @@
 // fallout_shared/bipedanim.cpp: BipedAnim, BipedAnimWeap, FaceLoader, BipedAnimHelper (75 functions)
 
 #include "bipedanim_decls.h"
+#include "../../include/PlayerGlobals.h"
 #include "../../include/GO.h"
 // local form of BSPackedTask: 0x0087b360 needs a direct char[20] member for the original /GS cookie (union form extent 46 vs 66).
 struct PackedTaskGsLocal_0087b360 { int f0, f1, f2; char buf[20]; };
@@ -1403,7 +1404,6 @@ void* FUN_004aaf30_Holder::FindEntry(void* apTarget)
 // 004ADDE0 is NiGeometry::SetSkinInstance in niskininstance.cpp.
 
 extern const char* DAT_01188b98[];
-extern PlayerCharacter* _g_thePlayer;
 struct FUN_004aeb20_holder : BipedAnim
 {
     void AttachFaceGenModel(BSFaceGenModel* apfgModel, NiNode* apNode, BIPED_OBJECT aeBipedObject);
@@ -1419,13 +1419,13 @@ void FUN_004aeb20_holder::AttachFaceGenModel(BSFaceGenModel* apFaceGenModel, NiN
     {
         BIPED_BONE boneIndex = (BIPED_BONE)DAT_01188be8[aeBipedObject];
         bool b1st = false;
-        if (m_pActor == _g_thePlayer && _g_thePlayer->IsPlayerBipedAnimation(this))
+        if (m_pActor == ::g_thePlayer && ::g_thePlayer->IsPlayerBipedAnimation(this))
             b1st = true;
         pcloneNode = apNode;
         NiAVObject* ppartClone;
         bool bfirstPerson = false;
         bool bpipboy = object[6].pParent;
-        if (m_pActor == _g_thePlayer && _g_thePlayer->IsPlayerBipedAnimation(this))
+        if (m_pActor == ::g_thePlayer && ::g_thePlayer->IsPlayerBipedAnimation(this))
             bfirstPerson = true;
         ppartClone = PrepareBipedModel(pcloneNode, aeBipedObject, bfirstPerson, bpipboy, apFaceGenModel);
         if (!ppartClone)
@@ -1915,10 +1915,10 @@ void FUN_004ab750_shell::BipedAnim_AttachBipedWeapon(TESObjectWEAP* apWeapon, un
     {
         ((BipedAnimWeap*)this)->BipedAnim_SetBipedWeapon(apWeapon, iModSlots);
         int slot = 5;
-        if (m_pActor == _g_thePlayer)
+        if (m_pActor == ::g_thePlayer)
             object[5].m_pSceneObject =
                 BipedAnim_LoadAndAttachAddOn(object[5].pParent, object[5].m_pModel, slot, m_pActor,
-                             _g_thePlayer->GetNode(((PlayerCalls*)_g_thePlayer)->PlayerCharacter_Is1stPersonBiped(this)));
+                             ::g_thePlayer->GetNode(((PlayerCalls*)::g_thePlayer)->PlayerCharacter_Is1stPersonBiped(this)));
         else
             object[5].m_pSceneObject = BipedAnim_LoadAndAttachAddOn(object[5].pParent, object[5].m_pModel, slot, m_pActor, 0);
         if (!object[5].m_pSceneObject)
@@ -1935,22 +1935,22 @@ void FUN_004ab750_shell::BipedAnim_AttachBipedWeapon(TESObjectWEAP* apWeapon, un
                 TESObjectREFR* pActor = m_pActor;
                 BaseProcess* pProc = ((ActorCalls*)pActor)->FUN_008d8520();
                 if (pProc && !g_dataHandler->TESDataHandler_GetClearingData() && !g_TESSaveLoadGame->GetLoading() &&
-                    this != ((PlayerCalls*)_g_thePlayer)->GetBiped(true))
+                    this != ((PlayerCalls*)::g_thePlayer)->GetBiped(true))
                     ((ActorCalls*)pActor)->Actor_ReloadTargets(true);
                 if (pProc && !DAT_011ddf38->BGSSaveLoadGame_GetSaveGameLoading())
                 {
                     Animation* anim = 0;
-                    if (m_pActor == _g_thePlayer && this == ((PlayerCalls*)_g_thePlayer)->GetBiped(true))
-                        anim = _g_thePlayer->GetAnimation(true);
+                    if (m_pActor == ::g_thePlayer && this == ((PlayerCalls*)::g_thePlayer)->GetBiped(true))
+                        anim = ::g_thePlayer->GetAnimation(true);
                     else
                         anim = ((ActorCalls*)pActor)->Actor_GetAnimation();
                     if (anim)
                         ((AnimShell*)anim)->Animation_BlendOut(4, false);
-                    if (m_pActor == _g_thePlayer && this == ((PlayerCalls*)_g_thePlayer)->GetBiped(true))
+                    if (m_pActor == ::g_thePlayer && this == ((PlayerCalls*)::g_thePlayer)->GetBiped(true))
                         ((ActorCalls*)pActor)
                             ->FUN_008d8520()
                             ->PlayAnimation(((ActorCalls*)pActor)->IsWeaponDrawn(), this,
-                                                _g_thePlayer->GetAnimation(true), (Actor*)pActor);
+                                                ::g_thePlayer->GetAnimation(true), (Actor*)pActor);
                     else
                         ((ActorCalls*)pActor)
                             ->FUN_008d8520()

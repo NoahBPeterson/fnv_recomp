@@ -100,6 +100,7 @@ public:
 #include "../../include/NavMeshInfoMap.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/PlayerCharacter.h"
+#include "../../include/PlayerGlobals.h"
 #include "../../include/Script.h"
 #include "../../include/Sky.h"
 #include "../../include/SpellItem.h"
@@ -4507,7 +4508,6 @@ struct FormMapX
 };
 extern SubX* xDAT_011c54c4;
 extern SubX* xDAT_011dea10;
-extern FormX* xDAT_011dea3c;
 extern SubX* xDAT_011dea0c;
 extern SubX* xDAT_011cb6a0;
 extern SubX* xDAT_011ca700;
@@ -4632,7 +4632,7 @@ bool DataHandlerX::TESDataHandler_ClearData()
     xDAT_011dea10->FUN_0043b5d0()->BSSimpleList_NiPointer_bhkAction_RemoveAll();
     xFUN_00868d70(0);
     xFUN_004ff190();
-    ((SubX*)xDAT_011dea3c)->PlayerCharacter_RemovePlayerMapMarker();
+    reinterpret_cast<SubX*>(::g_thePlayer)->PlayerCharacter_RemovePlayerMapMarker();
     xFUN_004c1c40();
     xFUN_00593210();
     xFUN_0058d710();
@@ -4814,8 +4814,9 @@ bool DataHandlerX::TESDataHandler_ClearData()
         (*reinterpret_cast<ListX<FormX*>*>(listMessages)).RemoveHead();
         delete pnbA;
     }
-    delete xDAT_011dea3c;
-    xDAT_011dea3c = 0;
+    // PC 0045F097: keep the current player visible throughout its virtual destructor.
+    delete static_cast<TESForm*>(::g_thePlayer);
+    ::g_thePlayer = nullptr;
     while ((pcovY = (*reinterpret_cast<ListX<FormX*>*>(listImageSpaces)).GetItem()) != 0)
     {
         (*reinterpret_cast<ListX<FormX*>*>(listImageSpaces)).RemoveHead();

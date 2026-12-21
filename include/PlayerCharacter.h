@@ -44,6 +44,7 @@ enum ACTION_FLAGS;
 class PlayerCharacter : public Character
 {
 public:
+    void Preload1stPersonAnimsFileList();
     enum ModifierGroup
     {
         TEMPORARY = 0,

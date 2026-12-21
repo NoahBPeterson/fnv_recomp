@@ -1,6 +1,7 @@
 // fallout/interface/menus/inventorymenu.cpp: InventoryMenu, Interface, Menu, InventoryCheck and more (30 functions)
 
 #include "../../../../include/InterfaceManager.h"
+#include "../../../../include/PlayerGlobals.h"
 #include "../../../../include/ActorValueOwner.h"
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/HotkeyWheelDisplay.h"
@@ -636,7 +637,6 @@ struct InventoryDropPoint
 };
 
 
-extern PlayerCharacter* _g_thePlayer;
 extern int _NiPoint3_ZERO;
 extern int _DAT_011f4270;
 extern int _DAT_011f4274;
@@ -671,10 +671,10 @@ void __cdecl InventoryMenu_DropCurrentItem(int aiAmountChosen)
     if (pextra && pextra->ExtraDataList_GetCount() < aiAmountChosen)
         pextra = 0;
 
-    _g_thePlayer->PlayerCharacter_GetDropPoint(pobjectRef, &dropPoint, 1, 1);
+    ::g_thePlayer->PlayerCharacter_GetDropPoint(pobjectRef, &dropPoint, 1, 1);
     // The shared virtual slot has no inventory signature yet.
     reinterpret_cast<void (__thiscall*)(PlayerCharacter*, TESBoundObject*, ExtraDataList*, int, InventoryDropPoint*, bool)>(
-        (*reinterpret_cast<void***>(_g_thePlayer))[0xF3])(_g_thePlayer, pobjectRef, pextra, aiAmountChosen, &dropPoint, false);
+        (*reinterpret_cast<void***>(::g_thePlayer))[0xF3])(::g_thePlayer, pobjectRef, pextra, aiAmountChosen, &dropPoint, false);
 
     if (InventoryMenu::ms_pInventoryMenu)
     {

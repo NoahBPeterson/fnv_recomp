@@ -8,15 +8,12 @@
 #include "../../../include/NiMemObject.h"
 #include "../../../include/NiPointer.h"
 #include "../../../include/NiRefObject.h"
+#include "../../../include/PlayerGlobals.h"
 
 class NiCamera;
 class SceneGraph;
-class PlayerCharacter;
 
 template <> NiPointer<SceneGraph>& NiPointer<SceneGraph>::operator=(SceneGraph* object);
-
-extern PlayerCharacter* g_thePlayer;
-
 
 #include "../../../include/MainFrame.h"
 

@@ -2,6 +2,8 @@
 #ifndef FNV_TESDATAHANDLER_FILES_H
 #define FNV_TESDATAHANDLER_FILES_H
 
+#include "../../include/PlayerGlobals.h"
+
 struct TESRecordHeader
 {
     unsigned int type, size, flags, formID;
@@ -39,7 +41,6 @@ class PlayerBase
   public:
     void CharacterProgression_InitializeData();
 };
-extern PlayerCharacter* g_thePlayer;
 class IdleAnimationManager
 {
   public:

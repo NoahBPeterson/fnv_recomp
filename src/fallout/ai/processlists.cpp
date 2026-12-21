@@ -1,4 +1,5 @@
 #include "processlists_private/processlists_layout_support.h"
+#include "../../../include/PlayerGlobals.h"
 #include "../../../include/Actor.h"
 #include "../../../include/ActorBaseAttributes.h"
 #include "../../../include/ActorPackageContext.h"
@@ -3811,7 +3812,6 @@ void FUN_00975ea0_shell::ProcessLists_InitActorLeveledItems()
 
 bool FUN_009336c0(MobileObject* pCurrentObject);
 
-PlayerCharacter* _g_thePlayer;
 
 struct FUN_00974fc0_shell
 {
@@ -3838,7 +3838,7 @@ void FUN_00974fc0_shell::ProcessLists_StopAllActorsInDialog()
         if (i8 && i8->IsActor())
             pactor = (Actor*)i8;
         if (pactor && ((::MobileObject*)pactor)->FUN_009336c0() &&
-            ((::MobileObject*)pactor)->GetPackageTargetRef() != _g_thePlayer)
+            ((::MobileObject*)pactor)->GetPackageTargetRef() != ::g_thePlayer)
         {
             pactor->Unk_A2();
         }
@@ -12529,7 +12529,6 @@ struct MyArray
 };
 
 extern Setting DAT_011cd850;
-extern PlayerCharacter* _g_thePlayer;
 struct Shell
 {
     int unk00;
@@ -12548,7 +12547,7 @@ int Shell::ProcessLists_GetHighestDetectionLevelForActor(Actor* apActor, bool ab
     int unused = 0;
     int value = -100;
     int best2 = 0x7fffffff;
-    ((DetectionPlayerMethods*)_g_thePlayer)->SetByteAt66c(0);
+    ((DetectionPlayerMethods*)::g_thePlayer)->SetByteAt66c(0);
     Actor* ref2 = 0;
     for (unsigned int i = 0; i < unk04.ProcessArray_GetProcessLevelTail(0); i++)
     {
@@ -12561,25 +12560,25 @@ int Shell::ProcessLists_GetHighestDetectionLevelForActor(Actor* apActor, bool ab
         {
             List list;
             ProcessLists_BuildFollowerListRecursive(apActor, &list);
-            if (list.IsInList((Actor*&)actor) || (apActor == _g_thePlayer && actor->IsPlayerTeammate()))
+            if (list.IsInList((Actor*&)actor) || (apActor == ::g_thePlayer && actor->IsPlayerTeammate()))
                 skip = true;
         }
         if (!skip && actor)
         {
             if (actor && !actor->HasHealth(false) && !actor->GetDisabled() && !actor->Actor_IsUnConscious())
             {
-                if (apActor == _g_thePlayer && !((DetectionPlayerMethods*)_g_thePlayer)->GetByteAtOffset())
+                if (apActor == ::g_thePlayer && !((DetectionPlayerMethods*)::g_thePlayer)->GetByteAtOffset())
                 {
                     float f = apActor->TESObjectREFR_GetDistanceFromReference(actor, 0, 0);
                     if (f <= (float)*DAT_011cd850.Setting_Int())
-                        ((DetectionPlayerMethods*)_g_thePlayer)->SetByteAt66c(1);
+                        ((DetectionPlayerMethods*)::g_thePlayer)->SetByteAt66c(1);
                 }
                 if (actor->Actor_IsInCombat() || actor->IsInDeadState())
                 {
                     if (actor->Actor_IsInCombat() && actor->GetCombatController() && (Actor*)actor->GetCombatController()->CombatController_GetTarget() == apActor &&
                         !((ProcessListsCombatMethods*)actor->GetCombatController())->CombatController_IsTargetUndetectable())
                         return 100;
-                    else if (actor->IsInDeadState() && actor->GetCombatOpponent() == _g_thePlayer)
+                    else if (actor->IsInDeadState() && actor->GetCombatOpponent() == ::g_thePlayer)
                         return 100;
                 }
                 value = actor->GetCurrentAIProcess()->GetDetectionCount(apActor, (BaseProcess::DetectionListType)0);
@@ -12590,8 +12589,8 @@ int Shell::ProcessLists_GetHighestDetectionLevelForActor(Actor* apActor, bool ab
                 else if (value < -100)
                     value = -100;
                 float distance;
-                if (value > 0 && actor->IsHostileToActor(_g_thePlayer, 0, (int*)&distance, false))
-                    _g_thePlayer->FUN_008c8bb0(1);
+                if (value > 0 && actor->IsHostileToActor(::g_thePlayer, 0, (int*)&distance, false))
+                    ::g_thePlayer->FUN_008c8bb0(1);
             }
         }
         if (best2 == 0x7fffffff || best2 < value)

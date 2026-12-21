@@ -4,20 +4,6 @@ from x64_startup_tasks import replace_region
 
 
 def port_animation(source, path):
-    if path == 'include/PlayerCharacter.h':
-        return source.replace('    enum ModifierGroup', '    void Preload1stPersonAnimsFileList();\n    enum ModifierGroup')
-    if path == 'src/fallout/misc/main.cpp':
-        # Main_InitTES registers the player as form 0x14 before compiling files
-        # (PC 0x0086d268). Never interpret another type as a live player.
-        source = source.replace('extern Receiver86* _DAT_011dea3c;\n', '')
-        source = source.replace('    void PlayerCharacter_Preload1stPersonAnimsFileList();\n', '')
-        source = source.replace('((Receiver86*)_DAT_011dea3c)->PlayerCharacter_Preload1stPersonAnimsFileList();',
-                                '''auto* player = dynamic_cast<::PlayerCharacter*>(::TESForm::GetFormByID(0x14));
-                if (!player)
-                    return 1;
-                player->Preload1stPersonAnimsFileList();''')
-        return source.replace('reinterpret_cast<const PlayerCharacter*>(_DAT_011dea3c)->pParentCell',
-                              'player->pParentCell')
     if path == 'src/fallout/ai/playercharacter.cpp':
         return port_player(source)
     if path == 'src/fallout_shared/animation.cpp':

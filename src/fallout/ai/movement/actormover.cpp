@@ -1,6 +1,7 @@
 // fallout/ai/movement/actormover.cpp: ActorMover, MobileObject and pathing helpers (79 functions)
 
 #include "../../../../include/NiMemObject.h"
+#include "../../../../include/PlayerGlobals.h"
 #include "../../../../include/NiPointer.h"
 #include "../../../../include/Actor.h"
 #include "../../../../include/ActorMover.h"
@@ -2968,7 +2969,7 @@ void ActorMover::UpdateTargeting()
     iAB = false;
     if ((PathingRequest*)spCurrentRequest == 0)
         return;
-    if (((Actor13*)pActor)->Actor_IsFollowing_008bc7f0(g_thePlayer))
+    if (((Actor13*)pActor)->Actor_IsFollowing_008bc7f0(fnv_009de8b0::g_thePlayer))
     {
         if (m_pPathHandler != 0)
         {
@@ -2984,7 +2985,7 @@ void ActorMover::UpdateTargeting()
                 }
             }
         }
-        if (((Actor13*)pActor)->GetPos()->SubtractIntoVector(g_thePlayer->GetPos()).NiPoint3_XYLength() >
+        if (((Actor13*)pActor)->GetPos()->SubtractIntoVector(fnv_009de8b0::g_thePlayer->GetPos()).NiPoint3_XYLength() >
             ((Req*)(PathingRequest*)spCurrentRequest)->FUN_009b0bd0() * 2)
             iAB = true;
     }
@@ -3024,7 +3025,7 @@ void ActorMover::UpdateTargeting()
         solution4.SetByteAtA1(1);
         NiPoint3 idx;
         void* _limitA;
-        _limitA = g_thePlayer->FUN_008d6f30();
+        _limitA = fnv_009de8b0::g_thePlayer->FUN_008d6f30();
         {
             Sol13 bB4;
             if (FUN_006d0900(&solution4, &bB4))
@@ -3060,10 +3061,10 @@ void ActorMover::UpdateTargeting()
                 }
             }
             FUN_00483710();
-            if (((Actor13*)pActor)->Actor_IsFollowing_008bc7f0(g_thePlayer) &&
-                TESObjectREFR_GetWorldSpace((TESObjectREFR*)((Actor13*)pActor)) != TESObjectREFR_GetWorldSpace((TESObjectREFR*)g_thePlayer))
+            if (((Actor13*)pActor)->Actor_IsFollowing_008bc7f0(fnv_009de8b0::g_thePlayer) &&
+                TESObjectREFR_GetWorldSpace((TESObjectREFR*)((Actor13*)pActor)) != TESObjectREFR_GetWorldSpace((TESObjectREFR*)fnv_009de8b0::g_thePlayer))
             {
-                TESObjectREFR_MoveRefToNewSpace(((Actor13*)pActor), g_thePlayer->FUN_008d6f30(), TESObjectREFR_GetWorldSpace((TESObjectREFR*)g_thePlayer));
+                TESObjectREFR_MoveRefToNewSpace(((Actor13*)pActor), fnv_009de8b0::g_thePlayer->FUN_008d6f30(), TESObjectREFR_GetWorldSpace((TESObjectREFR*)fnv_009de8b0::g_thePlayer));
                 ((Actor13*)pActor)->Call2a8((NiPoint3*)&idx);
             }
             else
@@ -3636,7 +3637,6 @@ struct Process884750
 };
 // Keep the unsupported no-argument call at 0x0047c850 without a local Actor copy.
 bool __fastcall IsActorLoading(Actor*);
-extern Actor* g_thePlayer;
 
 // Returns false if the actor is loading, has anim action 7, or is the busy player, otherwise true.
 // @fnv 0x00884750
@@ -4263,7 +4263,6 @@ bool __fastcall TESObjectCELL_GetAttached(void*);
 void __cdecl DetailedActorPathHandler_UpdateAvoidNodesForPath(void*, BackgroundPathRequest14*, void*);
 void __fastcall ActorMover_ClearCurrentData(TESForm*);
 
-extern PlayerCharacter* _g_thePlayer;
 
 // Builds a request from apRequest, notifies the handler when present, then submits it to the path manager or returns early.
 // @fnv 0x009db090
@@ -4363,7 +4362,7 @@ bool ActorMover::BackGroundBuildPath(const PathingRequest* apRequest)
         }
     }
     {
-        sleeping = _g_thePlayer->IsSleepingOrResting();
+        sleeping = ::g_thePlayer->IsSleepingOrResting();
         if ((ActorPathingMessageQueue*)spMessageQueue == 0)
         {
             spMessageQueue = new ActorPathingMessageQueue();
