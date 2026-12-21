@@ -19,7 +19,7 @@ Against the E280 recovery build, 1,978 unresolved names, 13 duplicates and 52 st
 
 ## Modular measurements
 
-E379: Rebuilt all 246 Win32 units into eight Bethesda libraries. Re-linked both int374bm and int379bm across all 255 combinations: same missing sets, no duplicates, 4,474 missing together. int379v with these archives matched int378v on all three probes (0/4,267/4,061; 0 duplicates). The earlier int366bs logs have a different BSMenu input signature and are not this baseline.
+E379: Rebuilt all 246 Win32 units into eight Bethesda libraries. int379bs records the complete matrix from these same compiled units. Re-linked both int374bm and int379bm across all 255 combinations: same missing sets, no duplicates, 4,474 missing together. int379v with these archives matched int378v on all three probes (0/4,267/4,061; 0 duplicates). The archived E366 logs have a different BSMenu input signature and are not this baseline.
 
 E378: int378v rechecked the existing 82 Gamebryo providers (0), 90 combined (4,267) and 93 with support (4,061); 93 stable input hashes, no changed missing sets or duplicate definitions. No Bethesda archive rebuild needed for these external units.
 
