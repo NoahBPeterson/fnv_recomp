@@ -1809,8 +1809,8 @@ void TESDataHandler::GenerateDefaultObjects()
     DAT_011cb96c = 0;
     DAT_011cb600 = 0;
     DAT_011ca278 = 0;
-    DAT_011cb298 = 0;
-    DAT_011cb29c = 0;
+    g_pDefaultMaleVoiceType = 0;
+    g_pDefaultFemaleVoiceType = 0;
     DAT_011ca27c = 0;
     DAT_011ca280 = 0;
     DAT_011ca284 = 0;
@@ -1867,23 +1867,23 @@ void TESDataHandler::GenerateDefaultObjects()
         reinterpret_cast<TESFormList*>(pObjectList)->AddToObjectList(DAT_011ca280);
         DAT_011ca280->SetAltered(false);
     }
-    DAT_011cb298 = dynamic_cast<BGSVoiceType*>(TESFormInitFlag::GetFormByID(0x2d));
-    if (!DAT_011cb298)
+    g_pDefaultMaleVoiceType = dynamic_cast<BGSVoiceType*>(TESFormInitFlag::GetFormByID(0x2d));
+    if (!g_pDefaultMaleVoiceType)
     {
-        DAT_011cb298 = new BGSVoiceType;
-        DAT_011cb298->SetRefID(0x2d, true);
-        DAT_011cb298->SetEditorID_AtRuntime("AdultMaleVoice1");
-        GetBGSVoiceTypeList()->AddHead(DAT_011cb298);
-        DAT_011cb298->SetAltered(false);
+        g_pDefaultMaleVoiceType = new BGSVoiceType;
+        g_pDefaultMaleVoiceType->SetRefID(0x2d, true);
+        g_pDefaultMaleVoiceType->SetEditorID_AtRuntime("AdultMaleVoice1");
+        GetBGSVoiceTypeList()->AddHead(g_pDefaultMaleVoiceType);
+        g_pDefaultMaleVoiceType->SetAltered(false);
     }
-    DAT_011cb29c = dynamic_cast<BGSVoiceType*>(TESFormInitFlag::GetFormByID(0x2e));
-    if (!DAT_011cb29c)
+    g_pDefaultFemaleVoiceType = dynamic_cast<BGSVoiceType*>(TESFormInitFlag::GetFormByID(0x2e));
+    if (!g_pDefaultFemaleVoiceType)
     {
-        DAT_011cb29c = new BGSVoiceType;
-        DAT_011cb29c->SetRefID(0x2e, true);
-        DAT_011cb29c->SetEditorID_AtRuntime("AdultFemaleVoice1");
-        GetBGSVoiceTypeList()->AddHead(DAT_011cb29c);
-        DAT_011cb29c->SetAltered(false);
+        g_pDefaultFemaleVoiceType = new BGSVoiceType;
+        g_pDefaultFemaleVoiceType->SetRefID(0x2e, true);
+        g_pDefaultFemaleVoiceType->SetEditorID_AtRuntime("AdultFemaleVoice1");
+        GetBGSVoiceTypeList()->AddHead(g_pDefaultFemaleVoiceType);
+        g_pDefaultFemaleVoiceType->SetAltered(false);
     }
     DAT_011ca53c = dynamic_cast<TESWaterForm*>(TESFormInitFlag::GetFormByID(0x18));
     if (!DAT_011ca53c)
@@ -4211,9 +4211,9 @@ char* __fastcall TESBipedModelForm_GetIconDefaultPath(TESBipedModelForm* self)
 extern "C" int __cdecl memcmp(const void*, const void*, unsigned int);
 
 extern "C" __declspec(dllimport) int __stdcall FindClose(void*);
-// This unit imports lstrcpy through its original IAT entry.
-#undef lstrcpy
-extern "C" __declspec(dllimport) char* __stdcall lstrcpy(char*, const char*);
+// This unit imports lstrcpyA through its original IAT entry.
+#undef lstrcpyA
+extern "C" __declspec(dllimport) char* __stdcall lstrcpyA(char*, const char*);
 extern "C" __declspec(dllimport) char* __stdcall lstrcatA(char*, const char*);
 
 int strcpy_s(char*, unsigned int, const char*);
@@ -4263,7 +4263,7 @@ bool TESFile::OpenTES(char* ppath, char* pfilename, int accessmode, bool lock)
         filehandle = FindFirstFileA(szFilename, &Data);
         if (filehandle == (void*)-1)
         {
-            lstrcpy(szFilename, m_Path);
+            lstrcpyA(szFilename, m_Path);
             pExt = strchr(m_Filename, '.');
             if (pExt)
             {

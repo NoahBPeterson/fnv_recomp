@@ -346,7 +346,7 @@ FUN_00b01c20::~FUN_00b01c20()
 extern int DAT_010a4880;
 extern int DAT_010a48ac;
 extern "C" __declspec(dllimport) void __stdcall FreeLibrary(void*);
-extern "C" __declspec(dllimport) void __stdcall DestroyWindow(void*);
+extern "C" __declspec(dllimport) void __stdcall DeleteCriticalSection(void*);
 
 struct FUN_00b01f00_class
 {
@@ -358,7 +358,7 @@ void FUN_00b01f00_class::DestroyAndFreeLibraries()
 {
     *(int*)this = (int)&DAT_010a4880;
     FreeLibrary(*(void**)((char*)this + 0x270));
-    DestroyWindow((void*)((char*)this + 0x54));
+    DeleteCriticalSection((void*)((char*)this + 0x54));
     *(int*)this = (int)&DAT_010a48ac;
     FreeLibrary(*(void**)((char*)this + 0xc));
 }

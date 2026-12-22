@@ -900,18 +900,18 @@ void __thiscall NiD3DShader::UpdateFields_00e7c540()
     FUN_00e806c0();
 }
 
-extern int DAT_0126f590;
+extern int g_nLastId;
 
-// If DAT_0126f590 is set, calls the virtual function at offset 0x9c on p with 0 and clears DAT_0126f590 on success; returns 1 or 0.
+// If g_nLastId is set, calls the virtual function at offset 0x9c on p with 0 and clears g_nLastId on success; returns 1 or 0.
 // @fnv 0x00e7cca0
 // src: GAMEBRYO_LIB 0x00e7cca0
 unsigned char __cdecl NiDX9DepthStencilBufferData_SetNULLDepthStencilTarget(int* pObject)
 {
-    if (DAT_0126f590)
+    if (g_nLastId)
     {
         if (((long(__stdcall*)(void*, int))(*((void***)(*(void***)pObject + 0x9c / 4))))(pObject, 0) < 0)
             return 0;
-        DAT_0126f590 = 0;
+        g_nLastId = 0;
     }
     return 1;
 }
@@ -8242,7 +8242,7 @@ struct Tex
 const char* NiXenonRenderer_GetD3DFormatString(int);
 void Object_DoNothing(const char*, ...);
 extern int DAT_0126f580;
-extern int DAT_0126f590;
+extern int g_nLastId;
 class RT
 {
   public:
@@ -8285,7 +8285,7 @@ bool RT::NiDX9ImplicitBufferData_Recreate(Swap* pkSwap)
     if (m_pkSurf)
         ReleaseSurf();
     DAT_0126f580 = 0;
-    DAT_0126f590 = 0;
+    g_nLastId = 0;
     if (m_pkSwap)
     {
         m_pkSwap->Release();
@@ -8514,11 +8514,19 @@ namespace fnv_00e63af0 {
 typedef union __declspec(intrin_type) __declspec(align(16)) {
     float m128_f32[4];
 } __m128, LocalM128;
+#ifdef __clang__   // clang: an extern "C" function is one function in every namespace; this unit's own SSE view stays its own
+extern "C++" __m128 _mm_sub_ps(__m128, __m128);
+extern "C++" __m128 _mm_mul_ps(__m128, __m128);
+extern "C++" __m128 _mm_shuffle_ps(__m128, __m128, int);
+extern "C++" __m128 _mm_add_ss(__m128, __m128);
+extern "C++" void _mm_store_ss(float*, __m128);
+#else
 extern "C" __m128 _mm_sub_ps(__m128, __m128);
 extern "C" __m128 _mm_mul_ps(__m128, __m128);
 extern "C" __m128 _mm_shuffle_ps(__m128, __m128, int);
 extern "C" __m128 _mm_add_ss(__m128, __m128);
 extern "C" void _mm_store_ss(float*, __m128);
+#endif
 
 extern double DAT_0109a3a0;
 
@@ -11088,7 +11096,7 @@ NiDX9ImplicitDepthStencilBufferData* __cdecl NiDX9ImplicitDepthStencilBufferData
     }
 
     pkData->m_pkBuffer = reinterpret_cast<Ni2DBuffer*>(apkRenderer);
-    DAT_0126f590 = (int)pkData->m_pkSurface;
+    g_nLastId = (int)pkData->m_pkSurface;
 
     return pkData;
 }
