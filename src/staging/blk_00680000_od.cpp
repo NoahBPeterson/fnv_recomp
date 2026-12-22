@@ -3198,7 +3198,7 @@ void B691930Map::SetItemKeyAndValue(B691930Item* pkItem, unsigned short key, B69
 }
 
 static const float NI_INFINITY_69B = 3.402823466e+38f;
-static const float NEG_INFINITY_69B = -NI_INFINITY_69B;
+static const float NEG_INFINITY_69B = -3.402823466e+38f;
 
 class PathInfos69B
 {

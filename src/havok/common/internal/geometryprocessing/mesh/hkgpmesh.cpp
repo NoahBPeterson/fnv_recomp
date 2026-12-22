@@ -3659,8 +3659,16 @@ FUN_00e23af0_cls* FUN_00e23af0_cls::hkgpMeshInternals_Ring_ScalarDtor(unsigned c
 }  // namespace fnv_00e23af0
 
 namespace fnv_00e23b50 {
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" void* DAT_010eaf50 __asm__("_DAT_010eaf50");
+#else
 extern "C" void* DAT_010eaf50;
+#endif
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" void* DAT_0102e388 __asm__("_DAT_0102e388");
+#else
 extern "C" void* DAT_0102e388;
+#endif
 
 
 
@@ -10890,6 +10898,18 @@ namespace N {
 typedef union __declspec(intrin_type) __declspec(align(16)) {
     struct { float x, y, z, w; };
 } __m128, LocalM128;
+#ifdef __clang__   // clang: an extern "C" function is one function in every namespace; this unit's own SSE view stays its own
+extern "C++" {
+__m128 _mm_mul_ps(__m128, __m128);
+__m128 _mm_add_ps(__m128, __m128);
+__m128 _mm_add_ss(__m128, __m128);
+__m128 _mm_sub_ss(__m128, __m128);
+__m128 _mm_xor_ps(__m128, __m128);
+__m128 _mm_shuffle_ps(__m128, __m128, int);
+__m128 _mm_load_ss(const float*);
+void _mm_store_ss(float*, __m128);
+}
+#else
 extern "C" {
 __m128 _mm_mul_ps(__m128, __m128);
 __m128 _mm_add_ps(__m128, __m128);
@@ -10900,6 +10920,7 @@ __m128 _mm_shuffle_ps(__m128, __m128, int);
 __m128 _mm_load_ss(const float*);
 void _mm_store_ss(float*, __m128);
 }
+#endif
 }
 
 extern __m128 DAT_010c44d0;
@@ -18093,12 +18114,20 @@ int BigSolver::CheckLinks() throw()
     return mapped > missing;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 18096
 enum { VerifySolverSize = 1 / (sizeof(BigSolver)==0x6e0 ) };
+#endif
+#line 18097
 enum { VerifyBoundarySize = 1 / (sizeof(BoundaryEntry)==0x40 ) };
 enum { VerifyOptionsSize = 1 / (sizeof(ObjB)==0x10 ) };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 18099
 enum { VerifyViewSize = 1 / (sizeof(View)==0x0c ) };
 enum { VerifyVertexSize = 1 / (sizeof(VertexRecord)==0x20 ) };
 enum { VerifyTriangleSize = 1 / (sizeof(BNode)==0x50 ) };
+#endif
+#line 18102
 
 
 __forceinline OptVec4 BigSolver::projectWorld(const OptVec4& p) const {

@@ -301,7 +301,11 @@ __forceinline void* hkpCachingShapePhantom::operator new(unsigned int uiSize) th
     return p;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 304
 typedef char fnv_check_d4d0d0[(sizeof(hkpCachingShapePhantom) == 0x170) ? 1 : -1];
+#endif
+#line 305
 
 // @fnv 0x00d4d0d0
 // src: HAVOK_SRC 0x00d4d0d0
@@ -591,6 +595,21 @@ typedef union __declspec(intrin_type) __declspec(align(16)) {
     float f[4];
     unsigned __int64 u[2];
 } __m128, LocalM128;
+#ifdef __clang__   // clang: an extern "C" function is one function in every namespace; this unit's own SSE view stays its own
+extern "C++"
+{
+    LocalM128 _mm_sub_ps(LocalM128, LocalM128);
+    LocalM128 _mm_add_ps(LocalM128, LocalM128);
+    LocalM128 _mm_mul_ps(LocalM128, LocalM128);
+    LocalM128 _mm_min_ps(LocalM128, LocalM128);
+    LocalM128 _mm_max_ps(LocalM128, LocalM128);
+    LocalM128 _mm_setzero_ps(void);
+    LocalM128 _mm_shuffle_ps(LocalM128, LocalM128, unsigned int);
+    LocalM128 _mm_add_ss(LocalM128, LocalM128);
+    LocalM128 _mm_sqrt_ss(LocalM128);
+    float _mm_cvtss_f32(LocalM128);
+}
+#else
 extern "C"
 {
     LocalM128 _mm_sub_ps(LocalM128, LocalM128);
@@ -604,6 +623,7 @@ extern "C"
     LocalM128 _mm_sqrt_ss(LocalM128);
     float _mm_cvtss_f32(LocalM128);
 }
+#endif
 }
 
 extern float DAT_0104da4c;

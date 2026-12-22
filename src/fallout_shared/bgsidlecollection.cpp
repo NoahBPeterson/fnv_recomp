@@ -22,7 +22,7 @@ void BGSIdleCollection::InitializeComponent()
 // pdb locals: pidle, i, iid
 void BGSIdleCollection::InitItem(TESForm* apOwner)
 {
-    TESObjectANIO* idle;
+    TESIdleForm* idle;
 
     idle = 0;
     for (unsigned int index = 0; index < cIdleCount; ++index)
@@ -30,7 +30,7 @@ void BGSIdleCollection::InitItem(TESForm* apOwner)
         unsigned int formID;
         formID = reinterpret_cast<unsigned int>(pIdleArray[index]);
         TESForm::RemapFormIDForFile(formID, apOwner->GetFile(-1));
-        idle = dynamic_cast<TESObjectANIO*>(TESFormInitFlag::GetFormByID(formID));
+        idle = dynamic_cast<TESIdleForm*>(TESFormInitFlag::GetFormByID(formID));
         if (idle)
         {
             if (reinterpret_cast<TESIdleForm*>(idle)->CheckIdleFile())
