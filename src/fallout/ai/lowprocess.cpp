@@ -1228,9 +1228,9 @@ TESObjectREFR* LowProcess::ResolvePackageTarget(Actor* actor, TESPackage* packag
                         result = pAcquireObject->pObject;
                     else
                     {
-                        TESFaction* faction = dynamic_cast<TESFaction*>(pAcquireObject->pObject->GetOwner());
-                        if (faction)
-                            result = DAT_011e0e80.GetValueFromForm(faction, false);
+                        TESNPC* npc = dynamic_cast<TESNPC*>(pAcquireObject->pObject->GetOwner());
+                        if (npc)
+                            result = DAT_011e0e80.GetValueFromForm(npc, false);
                     }
                 }
                 else
@@ -7286,7 +7286,11 @@ void LowProcess::BuildMulitTargetObjectList(TESObjectREFR* apActor, TESObjectREF
 }
 
 namespace fnv_00911b00 {
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" TESObjectREFR* DAT_011dea3c __asm__("_DAT_011dea3c");
+#else
 extern "C" TESObjectREFR* DAT_011dea3c;
+#endif
 
 class List_009e03e0;
 

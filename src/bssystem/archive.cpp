@@ -437,40 +437,37 @@ struct FUN_00afb670_shell : public ArchiveFile
 // pdb locals: ioldFilePos
 void FUN_00afb670_shell::ArchiveFile_Seek(int aiByteCount, int aiSeekFlags)
 {
-    unsigned int ioldFilePos = *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150);
+    unsigned int ioldFilePos = m_uiBufferSize;
 
     switch (aiSeekFlags)
     {
     case 1:
-        *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) += aiByteCount;
-        if (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) >
-            *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154))
-            *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) =
-                *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154);
+        m_uiBufferSize += aiByteCount;
+        if (m_uiBufferSize > m_uiValueId)
+            m_uiBufferSize = m_uiValueId;
         break;
     case 2:
         if (aiByteCount < 0)
             aiByteCount = -aiByteCount;
-        if ((unsigned int)aiByteCount > *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154))
+        if ((unsigned int)aiByteCount > m_uiValueId)
         {
-            unsigned int tmp = *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154);
+            unsigned int tmp = m_uiValueId;
             aiByteCount = tmp;
         }
-        *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) =
-            *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154) - aiByteCount;
+        m_uiBufferSize = m_uiValueId - aiByteCount;
         break;
     default:
-        if ((unsigned int)aiByteCount > *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154))
+        if ((unsigned int)aiByteCount > m_uiValueId)
         {
-            unsigned int tmp = *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x154);
+            unsigned int tmp = m_uiValueId;
             aiByteCount = tmp;
         }
-        *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) = aiByteCount;
+        m_uiBufferSize = aiByteCount;
         break;
     }
 
-    (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x18)) += *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x150) - ioldFilePos;
-    if ((*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x18)) >= (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x14)))
+    m_uiPos += m_uiBufferSize - ioldFilePos;
+    if (m_uiPos >= m_uiBufferReadSize)
         Flush();
 }
 
@@ -551,16 +548,16 @@ void FUN_00afbfe0_shell::DestroyCompressedArchiveFile()
 {
     ZlibStream* pzstream;
     *(int**)this = &DAT_010a464c;
-    if (*(ZlibStream**)((char*)this + 0x160) != 0)
+    if (m_pArchiveStream != 0)
     {
-        pzstream = *(ZlibStream**)((char*)this + 0x160);
+        pzstream = reinterpret_cast<ZlibStream*>(m_pArchiveStream);
         _inflateEnd(pzstream);
         void* p1 = pzstream;
         g_memoryManager._DeallocateAlias(p1);
     }
-    if (*(void**)((char*)this + 0x164) != 0)
+    if (m_pCompressedBuffer != 0)
     {
-        void* p2 = *(void**)((char*)this + 0x164);
+        void* p2 = m_pCompressedBuffer;
         g_memoryManager._DeallocateAlias(p2);
     }
     ::FUN_00afb520(this);
@@ -1235,7 +1232,11 @@ void ArchiveManager_SetStartupFinished()
 
 namespace fnv_00af56d0 {
 extern "C" int __cdecl RemoveArchiveFile(int);
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" int DAT_011f8160 __asm__("_DAT_011f8160");
+#else
 extern "C" int DAT_011f8160;
+#endif
 
 // Returns false if DAT_011f8160 or arg is zero; otherwise calls RemoveArchiveFile with arg and returns true.
 // @fnv 0x00af56d0
@@ -1466,7 +1467,7 @@ void FUN_00afc720_shell::EnterInnerCriticalSection()
     if (owner)
     {
         Inner* p = reinterpret_cast<Inner*>(reinterpret_cast<char*>(owner) + sizeof(BSFile));
-        if (!TryEnterCriticalSection((CRITICAL_SECTION*)&p->field))
+        if (!InterlockedDecrement((volatile long*)&p->field))
             p->Slot1();
     }
 }
@@ -3591,7 +3592,7 @@ ArchiveFile::~ArchiveFile()
             if (*pSp != 0)
             {
                 sub = (FUN_00afb520_sub*)((char*)(*pSp) + 0x158);
-                if (TryEnterCriticalSection((CRITICAL_SECTION*)&sub->unk08) == 0)
+                if (InterlockedDecrement((volatile long*)&sub->unk08) == 0)
                 {
                     sub->Slot1();
                 }
@@ -4004,7 +4005,7 @@ bool __cdecl RemoveArchiveFile(Archive* apFile)
 // The buffer size (+0x10, an NiFile field) that 0x00af4550 compares with the per-type minimum.
 inline unsigned long Archive::BufferSize()
 {
-    return (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x10));
+    return m_uiBufferAllocSize;
 }
 
 namespace fnv_00af4550 {
@@ -5897,9 +5898,9 @@ unsigned int DecompReadFile::CompressedArchiveFile_ReadF(char* apReadBuffer, uns
 
             while (state->m_uiAvailableOutputBytes != 0)
             {
-                available = (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x14)) - (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x18));
+                available = m_uiBufferReadSize - m_uiPos;
                 state->m_uiAvailableInputBytes = available;
-                state->m_pNextInputByte = (unsigned char*)((*reinterpret_cast<char**>(reinterpret_cast<char*>(this) + 0x20)) + (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x18)));
+                state->m_pNextInputByte = (unsigned char*)(m_pBuffer + m_uiPos);
 
                 if (available != 0)
                 {
@@ -5913,12 +5914,12 @@ unsigned int DecompReadFile::CompressedArchiveFile_ReadF(char* apReadBuffer, uns
                     if (status == 1)
                         break;
                 }
-                (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x18)) += available - state->m_uiAvailableInputBytes;
+                m_uiPos += available - state->m_uiAvailableInputBytes;
                 m_uiBufferSize += available - state->m_uiAvailableInputBytes;
                 if (state->m_uiAvailableInputBytes == 0)
                 {
                     FUN_00aa15a0();
-                    (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x14)) = ReadAtOffset((*reinterpret_cast<char**>(reinterpret_cast<char*>(this) + 0x20)), (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x10)), 0);
+                    m_uiBufferReadSize = ReadAtOffset(m_pBuffer, m_uiBufferAllocSize, 0);
                 }
             }
 

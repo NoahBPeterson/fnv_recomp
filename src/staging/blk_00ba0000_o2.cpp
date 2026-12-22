@@ -15391,7 +15391,7 @@ class LockMember_ba
     ~LockMember_ba()
     {
         Lock_ba* pLock = m_pLock;
-        if (pLock != 0 && !TryEnterCriticalSection(&pLock->cs))
+        if (pLock != 0 && !InterlockedDecrement((long volatile*)&pLock->cs))
         {
             pLock->v04();
         }
@@ -16642,7 +16642,11 @@ struct PoolHeap
     void* Game_DoHeapAlloc(unsigned int size);
 };
 
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" PoolHeap DAT_011f6238 __asm__("_DAT_011f6238");
+#else
 extern "C" PoolHeap DAT_011f6238;
+#endif
 
 unsigned int __cdecl BSDistantTreeShader_GetMaxInstances();
 
