@@ -4211,9 +4211,9 @@ char* __fastcall TESBipedModelForm_GetIconDefaultPath(TESBipedModelForm* self)
 extern "C" int __cdecl memcmp(const void*, const void*, unsigned int);
 
 extern "C" __declspec(dllimport) int __stdcall FindClose(void*);
-// This unit imports lstrcpy through its original IAT entry.
-#undef lstrcpy
-extern "C" __declspec(dllimport) char* __stdcall lstrcpy(char*, const char*);
+// This unit imports lstrcpyA through its original IAT entry.
+#undef lstrcpyA
+extern "C" __declspec(dllimport) char* __stdcall lstrcpyA(char*, const char*);
 extern "C" __declspec(dllimport) char* __stdcall lstrcatA(char*, const char*);
 
 int strcpy_s(char*, unsigned int, const char*);
@@ -4263,7 +4263,7 @@ bool TESFile::OpenTES(char* ppath, char* pfilename, int accessmode, bool lock)
         filehandle = FindFirstFileA(szFilename, &Data);
         if (filehandle == (void*)-1)
         {
-            lstrcpy(szFilename, m_Path);
+            lstrcpyA(szFilename, m_Path);
             pExt = strchr(m_Filename, '.');
             if (pExt)
             {

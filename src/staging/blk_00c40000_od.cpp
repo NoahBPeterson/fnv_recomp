@@ -2556,9 +2556,9 @@ void __fastcall DestroyResources(void* thisPtr)
 {
     *(int*)thisPtr = (int)&DAT_010c1844;
     FreeLibrary(*(HMODULE*)((char*)thisPtr + 4));
-    DeleteObject(*(void**)((char*)thisPtr + 4));
-    DeleteObject(*(void**)((char*)thisPtr + 0x1c));
-    DeleteObject(*(void**)((char*)thisPtr + 0x10));
+    CloseHandle(*(void**)((char*)thisPtr + 4));
+    CloseHandle(*(void**)((char*)thisPtr + 0x1c));
+    CloseHandle(*(void**)((char*)thisPtr + 0x10));
 }
 
 extern int DAT_010a0d24;

@@ -1014,13 +1014,13 @@ FUN_00ec1ee0_cls* FUN_00ec1ee0_cls::FUN_00ec1ee0(unsigned int auiFlags)
 }
 }  // namespace fnv_00ec1ee0
 
-extern "C" __declspec(dllimport) int __stdcall SetThreadPriorityBoost(void* hThread, int fDisable);
+extern "C" __declspec(dllimport) int __stdcall BinkPause(void* bink, int pause);
 
 // @fnv 0x00ec1fb0
 // pdb: Movie::Pause | MoviePlayer.obj | debug, object-file gap fill, medium
 void FUN_00ec1fb0_class::DisableThreadPriorityBoost()
 {
-    SetThreadPriorityBoost(reinterpret_cast<void*>(reinterpret_cast<int*>(this)[0]), 1);
+    BinkPause(reinterpret_cast<void*>(reinterpret_cast<int*>(this)[0]), 1);
 }
 
 extern "C" __declspec(dllimport) void __stdcall _BinkPause_8(void*, int);
@@ -2436,7 +2436,7 @@ void FUN_00ec2f00_cls::AddOrUpdate(void* apKey, unsigned int uiValue)
     m0c++;
 }
 
-extern "C" int __cdecl _tolower(int c);
+extern "C" int __cdecl tolower(int c);
 
 struct FUN_00ec1d50_class
 {
@@ -2462,7 +2462,7 @@ unsigned int FUN_00ec1d50_class::HashString(const char* apString)
     {
     }
     while (*apString)
-        h = (h << 5) + h + (cLower = (char)_tolower(*apString++));
+        h = (h << 5) + h + (cLower = (char)tolower(*apString++));
     return h % unk04;
 }
 

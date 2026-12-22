@@ -15391,7 +15391,7 @@ class LockMember_ba
     ~LockMember_ba()
     {
         Lock_ba* pLock = m_pLock;
-        if (pLock != 0 && !TryEnterCriticalSection(&pLock->cs))
+        if (pLock != 0 && !InterlockedDecrement((long volatile*)&pLock->cs))
         {
             pLock->v04();
         }

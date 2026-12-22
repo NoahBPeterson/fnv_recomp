@@ -461,7 +461,7 @@ void HighProcess::LoadGame(BGSLoadFormBuffer* buffer)
         buffer->ReadFormIdentifier(&pTeleportFadeRef);
         buffer->ReadFormIdentifier(&pLastTarget);
         buffer->ReadFormIdentifier(&pDialogTarget);
-        pIdleToPlay = (TESIdleForm*)dynamic_cast<TESObjectANIO*>(
+        pIdleToPlay = (TESIdleForm*)dynamic_cast<TESIdleForm*>(
             (TESForm*)TESForm::GetFormByID((unsigned int)buffer->BGSLoadGameBuffer::ReadFormIdentifier()));
         if (buffer->GetVersion() >= 14)
             buffer->ReadFormIdentifier(&pPathLookAtTarget);
