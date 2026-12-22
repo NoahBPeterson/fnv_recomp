@@ -5977,7 +5977,7 @@ struct TopicInfoVisitRecord
 ExtraSayTopicInfoOnceADay* __fastcall ExtraDataList_GetExtraSayTopicInfoOnceADayExtra(const ExtraDataList* apList);
 extern SettingT_GameSettingCollection_ originalRuntimeFloatSetting1061;
 extern unsigned int DAT_011a39c4;
-extern float DAT_011e0358;
+extern float g_f5920GameTime;
 extern unsigned int DAT_011e035c;
 extern signed char DAT_011e0360;
 
@@ -6022,7 +6022,7 @@ void FUN_00935ae0_t::MobileObject_UpdateTopicInfoSayOnce()
             icurrentmonth3 = DAT_011a39c4;
             icurrentday5 = DAT_011e0360;
             icurrentyear = DAT_011e035c;
-            fcurrenthourB = DAT_011e0358;
+            fcurrenthourB = g_f5920GameTime;
             if (fhour2 > 23.0 || icurrentday5 > iday_ || icurrentmonth3 > imonth2 || icurrentyear > iyear7)
             {
                 if (fhour2 > 23.0)
@@ -9765,8 +9765,16 @@ struct GlobalLock_011f11a0
     void Unlock();
 };
 
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" GlobalLock_011f11a0 DAT_011f11a0 __asm__("_DAT_011f11a0");
+#else
 extern "C" GlobalLock_011f11a0 DAT_011f11a0;
+#endif
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" void* DAT_011e0e80 __asm__("_DAT_011e0e80");
+#else
 extern "C" void* DAT_011e0e80;
+#endif
 
 extern TES* g_TES;
 

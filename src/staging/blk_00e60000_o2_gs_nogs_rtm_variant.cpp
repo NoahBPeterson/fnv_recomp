@@ -253,7 +253,7 @@ struct FUN_00e7b230_Class
 };
 extern void* const DAT_010eecac[];
 void NiFree(void*);
-extern int DAT_0126f590;
+extern int g_nLastId;
 unsigned char __cdecl NiDX9DepthStencilBufferData_SetNULLDepthStencilTarget(int* pObject);
 extern NiRefObject vftable_NiRefObject;
 extern int DAT_010eeed4;
@@ -5234,7 +5234,7 @@ struct Tex
 const char* NiXenonRenderer_GetD3DFormatString(int);
 void Object_DoNothing(const char*, ...);
 extern int DAT_0126f580;
-extern int DAT_0126f590;
+extern int g_nLastId;
 class RT
 {
   public:
@@ -6865,6 +6865,24 @@ static __forceinline void CopySupport_e63770(::LocalM128*& out, int index, const
 }
 
 namespace PenetrationIntrinsics {
+#ifdef __clang__   // clang: an extern "C" function is one function in every namespace; this unit's own SSE view stays its own
+extern "C++"
+{
+    ::LocalM128(_mm_load_ss)(const float* p);
+    ::LocalM128(_mm_load_ps)(const float* p);
+    ::LocalM128(_mm_sub_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_mul_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_add_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_xor_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_cmplt_ps)(::LocalM128 a, ::LocalM128 b);
+    int(_mm_movemask_ps)(::LocalM128 a);
+    ::LocalM128(_mm_unpacklo_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_unpackhi_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_movelh_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_movehl_ps)(::LocalM128 a, ::LocalM128 b);
+    ::LocalM128(_mm_shuffle_ps)(::LocalM128 a, ::LocalM128 b, int imm8);
+}
+#else
 extern "C"
 {
     ::LocalM128(_mm_load_ss)(const float* p);
@@ -6881,6 +6899,7 @@ extern "C"
     ::LocalM128(_mm_movehl_ps)(::LocalM128 a, ::LocalM128 b);
     ::LocalM128(_mm_shuffle_ps)(::LocalM128 a, ::LocalM128 b, int imm8);
 }
+#endif
 }
 extern "C" double DAT_010229b8;
 extern double DAT_010dbb40;

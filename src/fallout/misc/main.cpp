@@ -2148,7 +2148,7 @@ unsigned char BSShaderManager_GetImageSpaceEffects()
 }
 
 struct HWND__;
-extern "C" __declspec(dllimport) HWND__* __stdcall GetForegroundWindow();
+extern "C" __declspec(dllimport) HWND__* __stdcall GetActiveWindow();
 // pdb: class Controls, size 0x470 (here 0x1), bases: XInputManager, 19 members
 struct Controls
 {
@@ -2171,7 +2171,7 @@ struct FUN_00871d10_t
 // pdb params: abValue
 bool FUN_00871d10_t::TESMain_HandleMouseMove(int x, int y)
 {
-    if (GetForegroundWindow() != *(HWND__**)((char*)this + 8))
+    if (GetActiveWindow() != *(HWND__**)((char*)this + 8))
         return false;
     if (!InterfaceH_main::IsSaveLoadActive() || !Controls_GetInstance()->Controls_IsMouseInBackground())
         return false;
@@ -6024,7 +6024,7 @@ int __stdcall WinMain_0086a850(unsigned int param_1, unsigned int param_2, unsig
                         main_win32::TranslateMessage(&message0);
                         main_win32::DispatchMessageA(&message0);
                     }
-                    if ((int)GetForegroundWindow() == gameWindow3 || ((Receiver86*)_DAT_011dea10)->TES_CellTestRunning() ||
+                    if ((int)GetActiveWindow() == gameWindow3 || ((Receiver86*)_DAT_011dea10)->TES_CellTestRunning() ||
                         g_011deb30.Modelloader_GetReferencedThis() || *g_011deed8.FUN_00408d60())
                     {
                         deviceStatus13 = NiXenonRenderer_GetRenderer()->NiXenonRenderer_GetD3DDevice()->TestCooperativeLevel();
@@ -13194,7 +13194,7 @@ struct IDirectInput8A
     virtual long __stdcall R();
     virtual long __stdcall CreateDevice(const DIGuid&, IDirectInputDevice8A**, void*);
 };
-extern "C" __declspec(dllimport) void* __stdcall GetForegroundWindow();
+extern "C" __declspec(dllimport) void* __stdcall GetActiveWindow();
 extern const unsigned char DAT_01100ebc[];
 
 void* _fnv_zlib_memset(void*, int, unsigned int);
@@ -13550,7 +13550,7 @@ int __stdcall DIEnumDevicesCallback(const DIDEVICEINSTANCEA* instance, void* con
     IDirectInputDevice8A* saved;
     manager->input->CreateDevice(instance->guidInstance, &saved, 0);
     IDirectInputDevice8A* device = saved;
-    device->SetCooperativeLevel(GetForegroundWindow(), 6);
+    device->SetCooperativeLevel(GetActiveWindow(), 6);
     device->SetDataFormat(DAT_01100ebc);
     DIDEVCAPS* caps = &manager->caps[manager->count];
     _fnv_zlib_memset(caps, 0, 0x2c);
